@@ -57,24 +57,75 @@ function checkWork_(payload) {
   return record;
 }
 
+// 工作桌只取得 hasImage。圖片 ID 和摘要僅保存在私人資料表。
+function workMedia_(version) {
+  return version?.fileId ? { fileId: version.fileId, sha256: version.sha256 } : undefined;
+}
+
+function workHash_(bytes) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes)
+    .map((b) => (b & 255).toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function readWorkImage_(version) {
+  const file = safeFile_('works', version.fileId);
+  requireValue_(file.getSize() <= 5 * 1024 * 1024, '作品檔案過大。');
+  const blob = file.getBlob();
+  const bytes = blob.getBytes();
+  requireValue_(equal_(version.sha256, workHash_(bytes)), '圖片已變更，請重新上傳。', 'CONFLICT');
+  return { type: blob.getContentType(), data: Utilities.base64Encode(bytes) };
+}
+
+function storeWorkImage_(image) {
+  const bytes = imageBytes_(image, 5 * 1024 * 1024);
+  const folder = privateFolder_('works');
+  const file = insideRoot_(
+    folder.createFile(Utilities.newBlob(bytes, image.type, 'art-' + randomKey_())),
+    folder,
+  );
+  return { fileId: file.getId(), sha256: workHash_(bytes) };
+}
+
+// 舊版匯入的作品只有公開展示圖。來源固定為本站公開倉庫，不接受用戶傳入的網址。
+function fetchPublishedImage_(id, ref) {
+  const repo = releaseRepo_();
+  requireValue_(ref === 'main' || /^[0-9a-f]{40}$/.test(ref), '無效的作品版本。');
+  const url =
+    'https://raw.githubusercontent.com/' +
+    repo +
+    '/' +
+    ref +
+    '/src/assets/works/' +
+    workId_(id) +
+    '.webp';
+  const result = UrlFetchApp.fetch(url, { followRedirects: false, muteHttpExceptions: true });
+  requireValue_(result.getResponseCode() === 200, '無法備份展示圖，尚未下架。', 'GITHUB');
+  const bytes = result.getContent();
+  requireValue_(bytes.length <= 5 * 1024 * 1024, '作品檔案過大。');
+  return { type: 'image/webp', data: Utilities.base64Encode(bytes) };
+}
+
+// 在鎖外完成讀圖和備份，待進入鎖內再檢查作品版本。若已另存替換圖，尊重該草稿。
+function prepareUnpublish_(payload, operation) {
+  if (operation === 'publish') return;
+  const record = checkWork_(payload);
+  if (operation === 'retry' && record.job?.operation !== 'unpublish') return;
+  requireValue_(record.published && record.id !== 'wave', '請保留封面和至少一件公開作品。');
+  const media = workMedia_(record.draft) || workMedia_(record.published);
+  if (media) {
+    readWorkImage_(media);
+    return;
+  }
+  return storeWorkImage_(fetchPublishedImage_(record.id, 'main'));
+}
+
 function saveDraft_(payload, actor) {
   const fields = workFields_(payload);
   const image = payload.image;
   requireValue_(!image || fields.id !== 'wave', '替換封面需另外調整貼紙輪廓。');
   checkWork_(payload);
-  let upload;
-  if (image) {
-    const bytes = imageBytes_(image, 5 * 1024 * 1024);
-    const sha256 = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes)
-      .map((b) => (b & 255).toString(16).padStart(2, '0'))
-      .join('');
-    const folder = privateFolder_('works');
-    const file = insideRoot_(
-      folder.createFile(Utilities.newBlob(bytes, image.type, 'art-' + randomKey_())),
-      folder,
-    );
-    upload = { fileId: file.getId(), sha256 };
-  }
+  const upload = image && storeWorkImage_(image);
   return lock_(() => {
     const record = checkWork_(payload);
     requireValue_(
@@ -82,8 +133,7 @@ function saveDraft_(payload, actor) {
       '此版本已保存，請先完成部署。',
       'BUSY',
     );
-    const current = record.draft;
-    const media = upload || (current?.fileId && { fileId: current.fileId, sha256: current.sha256 });
+    const media = upload || workMedia_(record.draft);
     requireValue_(media || record.published, '請為作品選擇圖片。');
     record.draft = Object.assign(fields, media || {});
     delete record.job;
@@ -96,6 +146,9 @@ function saveDraft_(payload, actor) {
 }
 
 function startRelease_(payload, actor, operation) {
+  // 缺少發布憑證時不建立工作，避免在作品上留下無法派送的失敗標記。
+  checkReleaseConfig_();
+  const backup = prepareUnpublish_(payload, operation);
   const jobId = randomKey_();
   lock_(() => {
     const record = checkWork_(payload);
@@ -126,6 +179,11 @@ function startRelease_(payload, actor, operation) {
           record.id !== 'wave' &&
           rows.filter(({ data }) => data.published).length > 1,
         '請保留封面和至少一件公開作品。',
+      );
+      if (backup) Object.assign(record.published, backup);
+      requireValue_(
+        record.draft?.fileId || record.published.fileId,
+        '未能保留草稿圖片，尚未下架。',
       );
     } else {
       requireValue_(
@@ -158,9 +216,13 @@ function startRelease_(payload, actor, operation) {
     lock_(() => {
       const record = readRow_('Works', payload.id);
       if (record.job?.jobId === jobId && record.job.status === 'queued') {
-        record.job.status = 'failed';
+        const job = record.job;
+        job.status = 'failed';
+        job.failureStage = 'dispatch';
+        job.updatedAt = new Date().toISOString();
         record.revision++;
         writeRow_('Works', record.id, record);
+        writeRow_('PublishJobs', jobId, { id: record.id, ...job });
       }
     });
     throw error;
@@ -187,7 +249,7 @@ function claimRelease_(jobId) {
     job.updatedAt = new Date().toISOString();
     writeRow_('Works', record.id, record);
     // 下架時僅傳送公開版本，不交付尚未核准的修改。
-    const version = job.operation === 'publish' ? record.draft : record.published;
+    const version = job.operation === 'publish' ? record.draft : workFields_(record.published);
     return {
       ...version,
       operation: job.operation,
@@ -216,11 +278,13 @@ function finishRelease_(jobId, result) {
     job.updatedAt = new Date().toISOString();
     record.revision++;
     if (result.status === 'deployed') {
+      // 純文字修改沿用原圖。兩個版本都有圖片時，以管理員最後保存的草稿為準。
+      const media = workMedia_(record.draft) || workMedia_(record.published);
       if (job.operation === 'publish') {
-        record.published = workFields_(record.draft);
+        record.published = { ...workFields_(record.draft), ...media };
         delete record.draft;
       } else {
-        record.draft = record.draft || record.published;
+        record.draft = { ...workFields_(record.draft || record.published), ...media };
         delete record.published;
       }
     }
@@ -240,13 +304,7 @@ function workAction_(action, payload, actor) {
         '圖片已變更，請重新整理。',
         'CONFLICT',
       );
-      const blob = safeFile_('works', record.draft.fileId).getBlob();
-      const bytes = blob.getBytes();
-      const hash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes)
-        .map((b) => (b & 255).toString(16).padStart(2, '0'))
-        .join('');
-      requireValue_(equal_(record.draft.sha256, hash), '圖片已變更，請重新上傳。', 'CONFLICT');
-      return { type: blob.getContentType(), data: Utilities.base64Encode(bytes) };
+      return readWorkImage_(record.draft);
     }
     case 'admin.works.save':
       return saveDraft_(payload, actor);
@@ -261,10 +319,14 @@ function workAction_(action, payload, actor) {
   }
 }
 
-// 只處理由工作桌產生、已無草稿引用、超過一天的暫存檔，保留其他私人檔案。
+// 只處理由工作桌產生、公開版與草稿皆未引用、超過一天的暫存檔，保留其他私人檔案。
 function cleanupWorks_() {
   const files = privateFolder_('works').getFiles();
-  const keep = new Set(sheetRows_('Works').map(({ data }) => data.draft?.fileId));
+  const keep = new Set();
+  for (const { data } of sheetRows_('Works')) {
+    if (data.published?.fileId) keep.add(data.published.fileId);
+    if (data.draft?.fileId) keep.add(data.draft.fileId);
+  }
   const before = Date.now() - 86400000;
   while (files.hasNext()) {
     const file = files.next();

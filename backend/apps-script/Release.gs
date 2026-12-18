@@ -30,18 +30,24 @@ function releaseGitHub_(path, token, body) {
   return response.getContentText() ? JSON.parse(response.getContentText()) : {};
 }
 
-function dispatchRelease_(jobId) {
+function checkReleaseConfig_() {
   const repo = releaseRepo_();
   const app = setting_('GITHUB_APP_ID');
   const installation = setting_('GITHUB_INSTALLATION_ID');
   requireValue_(
     /^\d+$/.test(app) &&
       /^\d+$/.test(installation) &&
-      /^[A-Za-z0-9_-]{32,128}$/.test(jobId) &&
+      setting_('GITHUB_PRIVATE_KEY') &&
       setting_('RELEASE_SECRET').length >= 32,
     '發布設定不完整。',
     'CONFIG',
   );
+  return { repo, app, installation };
+}
+
+function dispatchRelease_(jobId) {
+  const { repo, app, installation } = checkReleaseConfig_();
+  requireValue_(/^[A-Za-z0-9_-]{32,128}$/.test(jobId), '發布工作編號無效。', 'CONFIG');
   const now = Math.floor(Date.now() / 1000);
   const encode = (value) => Utilities.base64EncodeWebSafe(value).replace(/=+$/, '');
   const header = encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));

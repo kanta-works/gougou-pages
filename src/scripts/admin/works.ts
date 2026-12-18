@@ -9,13 +9,17 @@ type Job = {
   saved: boolean;
 };
 type Item = { id: string; revision: number; draft?: Fields; published?: Fields; job?: Job };
-const label = {
-  queued: '待發布',
-  processing: '發布中',
-  saved: '已保存，部署中',
-  deployed: '已上線',
-  failed: '發布失敗',
-};
+const operation = { publish: '發布', unpublish: '下架' };
+function jobLabel(job: Job) {
+  const verb = operation[job.operation];
+  return {
+    queued: '待' + verb,
+    processing: verb + '中',
+    saved: verb + '中，正在部署',
+    deployed: '已' + verb,
+    failed: verb + '失敗',
+  }[job.status];
+}
 const active = (item: Item) =>
   !!item.job && ['queued', 'processing', 'saved'].includes(item.job.status);
 const fields = (item: Item) => (item.draft ?? item.published)!;
@@ -56,7 +60,7 @@ function render() {
       const flag = document.createElement('b');
       flag.textContent =
         item.job && item.job.status !== 'deployed'
-          ? label[item.job.status]
+          ? jobLabel(item.job)
           : item.published
             ? '有未發布變更'
             : '草稿';
@@ -74,11 +78,14 @@ export async function refreshWorks() {
   works = result.works.sort(
     (a, b) => fields(a).order - fields(b).order || a.id.localeCompare(b.id),
   );
-  const pending = works.some(active);
+  const pending = works.find(active)?.job;
+  const failures = new Set(
+    works.flatMap(({ job }) => (job?.status === 'failed' ? [jobLabel(job)] : [])),
+  );
   get('release-note').textContent = pending
-    ? '正在發布作品，完成後這裡會自動更新。'
-    : works.some((w) => w.job?.status === 'failed')
-      ? '有作品尚未發布成功。點選作品可重試。'
+    ? `正在${operation[pending.operation]}作品，完成後這裡會自動更新。`
+    : failures.size
+      ? `點選標示「${[...failures].join('」或「')}」的作品可重試。`
       : '';
   if (!pending) {
     try {
@@ -133,6 +140,22 @@ editor.onclose = () => {
   draw('');
   form.reset();
 };
+function workState(item: Item, draftImageLoaded = false) {
+  const { job, draft, published } = item;
+  if (job?.status === 'failed') {
+    if (job.saved) return `${operation[job.operation]}變更已存入版本庫，網站部署未完成。`;
+    return job.operation === 'unpublish'
+      ? '下架失敗。重試下架會從網站移除這件作品。'
+      : '發布失敗。請確認設定後重試，或修改草稿。';
+  }
+  if (job && active(item)) return jobLabel(job);
+  if (draft) {
+    if (!published && job?.operation === 'unpublish' && draftImageLoaded)
+      return '已下架，草稿保留圖片，可直接重新發布。';
+    return '私人草稿，發布前不會顯示於網站。';
+  }
+  return published ? '已上線' : '';
+}
 async function openWork(item: Item) {
   selected = item;
   const work = fields(item);
@@ -148,19 +171,10 @@ async function openWork(item: Item) {
     item.id === site.cover ? '封面有專用貼紙輪廓，請保留原圖。' : 'JPG、PNG 或 WebP，最大 5 MiB。';
   button('hide').hidden = !item.published || item.id === site.cover;
   button('retry').hidden = item.job?.status !== 'failed';
-  get('work-state').textContent =
-    item.job?.status === 'failed'
-      ? item.job.saved
-        ? '已保存至倉庫，請重試部署。'
-        : '發布失敗。請確認設定後重試，或修改草稿。'
-      : active(item)
-        ? label[item.job!.status]
-        : item.draft
-          ? '私人草稿，發布前不會顯示於網站。'
-          : item.published
-            ? '已上線'
-            : '';
+  if (item.job?.status === 'failed')
+    button('retry').textContent = '重試' + operation[item.job.operation];
   existing = item.published ? (images.get(item.id) ?? '') : '';
+  get('work-state').textContent = workState(item);
   draw(existing);
   controls(false);
   editor.showModal();
@@ -177,12 +191,7 @@ async function openWork(item: Item) {
       existing = '';
       draw('');
     } finally {
-      get('work-state').textContent =
-        item.job?.status === 'failed'
-          ? '發布未完成，請重試。'
-          : active(item)
-            ? label[item.job!.status]
-            : '私人草稿';
+      get('work-state').textContent = workState(item, !!existing);
       controls(false);
     }
   }
@@ -233,15 +242,18 @@ async function update(action: 'save' | 'publish' | 'unpublish' | 'retry') {
   }
   if (action === 'publish' && !confirm('發布後，展示圖與文字會寫入版本庫並公開。確定要發布嗎？'))
     return;
-  if (
-    action === 'unpublish' &&
-    !confirm(
-      (selected.id === site.portrait ? '這張也是作者肖像。' : '') +
-        '確定下架目前公開的作品？未儲存的編輯會捨棄，版本庫仍保留紀錄。',
-    )
-  )
-    return;
-  if (action === 'retry' && !confirm('重試上次核准的發布工作？不會包含這次尚未儲存的編輯。'))
+  const removing =
+    action === 'unpublish' || (action === 'retry' && selected.job?.operation === 'unpublish');
+  const verb = removing ? operation.unpublish : operation.publish;
+  if (removing) {
+    const portrait = selected.id === site.portrait ? '這張也是作者肖像。' : '';
+    const question = action === 'retry' ? '確定重試下架這件作品？' : '確定下架目前公開的作品？';
+    const imageNote = selected.draft?.hasImage
+      ? '下架後會保留已儲存的草稿圖片。'
+      : '下架後圖片會保留在私人草稿。';
+    if (!confirm(portrait + question + imageNote + '未儲存的編輯會捨棄，版本庫仍保留紀錄。'))
+      return;
+  } else if (action === 'retry' && !confirm('重試發布上次核准的作品？不會包含這次尚未儲存的編輯。'))
     return;
   controls(true);
   error.textContent = '';
@@ -261,11 +273,11 @@ async function update(action: 'save' | 'publish' | 'unpublish' | 'retry') {
       saved = true;
     }
     if (action !== 'save') {
-      get('work-state').textContent = '正在送出發布工作…';
+      get('work-state').textContent = `正在送出${verb}工作…`;
       await api('admin.works.' + action, target());
     }
     editor.close();
-    notice(action === 'save' ? '已儲存私人草稿。' : '已送出發布工作，請等待部署結果。');
+    notice(action === 'save' ? '已儲存私人草稿。' : `已送出${verb}工作，請等待部署結果。`);
   } catch (e) {
     if (saved || action === 'retry' || action === 'unpublish') {
       editor.close();

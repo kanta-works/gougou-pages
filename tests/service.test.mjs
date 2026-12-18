@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import vm from 'node:vm';
+import { releaseRequest } from '../scripts/release.mjs';
 
 const dir = new URL('../build/apps-script/', import.meta.url);
 const source = readdirSync(dir)
@@ -51,7 +52,15 @@ function service({ initialize = true } = {}) {
     tables = new Map(),
     triggers = [],
     cache = new Map();
-  const props = { ADMIN_TELEGRAM_IDS: '111,222', SESSION_SECRET: key() };
+  const props = {
+    ADMIN_TELEGRAM_IDS: '111,222',
+    SESSION_SECRET: key(),
+    GITHUB_REPOSITORY: 'example/test-repo',
+    GITHUB_APP_ID: '100',
+    GITHUB_INSTALLATION_ID: '200',
+    GITHUB_PRIVATE_KEY: 'mock-key',
+    RELEASE_SECRET: key(),
+  };
   const options = { getProperty: (k) => props[k] ?? null, setProperty: (k, v) => (props[k] = v) };
   function make(name, parent, blob) {
     const id = randomUUID();
@@ -196,6 +205,39 @@ const input = {
   image,
 };
 const sha = '1'.repeat(40);
+
+// 不依賴目前公開清單中的特定作品，模擬原始匯入時只有文字與順序的紀錄。
+function seedLegacy(context) {
+  const published = { id: 'legacy', title: '舊作品', imageAlt: '一隻小狗', order: 8 };
+  const ref = { id: published.id, revision: 1 };
+  context.writeRow_('Works', ref.id, { ...ref, published });
+  return ref;
+}
+
+// 以工作桌的操作與發布程式的簽章跑完一次工作。請求只交給記憶體內的 Apps Script。
+async function deploy({ call, context, props, jobs }, operation, ref) {
+  const start = call('admin.works.' + operation, ref);
+  assert.equal(start.ok, true, start.error?.message);
+  const env = {
+    GITHUB_REPOSITORY: props.GITHUB_REPOSITORY,
+    RELEASE_SECRET: props.RELEASE_SECRET,
+    RELEASE_JOB: jobs.at(-1),
+    PUBLIC_GAS_URL: 'https://script.google.com/macros/s/test/exec',
+  };
+  const send = (action, payload) =>
+    releaseRequest(env, action, payload, async (_, { body }) =>
+      Response.json(JSON.parse(context.callApi(body))),
+    );
+  const job = await send('release.claim');
+  assert.equal(job.operation, operation);
+  assert.equal(job.id, ref.id);
+  assert.equal((await send('release.check')).id, ref.id);
+  const commit = randomBytes(20).toString('hex');
+  await send('release.result', { status: 'saved', sha: commit });
+  await send('release.result', { status: 'deployed', sha: commit });
+  return job;
+}
+
 test('初始化可重跑，不清除開關與草稿。資料夾被分享或搬動即拒用', () => {
   const { call, context, items, triggers, props } = service();
   assert.equal(call('commission.status').data.open, false);
@@ -225,7 +267,6 @@ test('公開 API 不讀取訂單、私稿和管理設定，拒絕偽造身分與
   ]) {
     assert.equal(call(action, { id: '111' }, '').error.code, 'AUTH');
   }
-  props.RELEASE_SECRET = key();
   assert.equal(call('release.claim', { jobId: key() }).error.code, 'FORBIDDEN');
   assert.equal(JSON.parse(context.callApi('not json')).ok, false);
   props.ADMIN_TELEGRAM_IDS = '222';
@@ -257,8 +298,11 @@ test('作品圖片私有，發布需核准版本，先保存再上線，過期�
   const published = context.readRow_('Works', input.id);
   assert.equal(published.published.title, input.title);
   assert(!published.draft);
+  const orphan = context.privateFolder_('works').createFile({ name: 'art-' + key() });
   context.cleanupWorks_();
-  assert(items.get(media).trashed);
+  assert(orphan.trashed);
+  assert(!items.get(media).trashed);
+  assert(!JSON.stringify(call('admin.works.list')).includes(media));
   assert.throws(() => context.finishRelease_(id, { status: 'failed' }));
 });
 test('部署失敗後只允許重跑已保存版本，發布成功後可再下架。封面不能換圖或下架', () => {
@@ -287,9 +331,140 @@ test('部署失敗後只允許重跑已保存版本，發布成功後可再下�
   context.finishRelease_(removal, { status: 'saved', sha });
   context.finishRelease_(removal, { status: 'deployed', sha });
   assert(!context.readRow_('Works', input.id).published);
-  assert(!call('admin.works.publish', ref()).ok);
+  assert.deepEqual(call('admin.works.image', ref()).data, image);
+  assert(call('admin.works.publish', ref()).ok);
 });
-test('發布前撤權或派送失敗，沒有公開新草稿', () => {
+
+test('只改文字不重傳圖片，下架後讀回原圖，不再選圖就能儲存並發布', async () => {
+  const state = service();
+  const { call, context, items } = state;
+  const row = () => context.readRow_('Works', input.id);
+  const ref = () => ({ id: input.id, revision: row().revision });
+  assert(call('admin.works.save', input).ok);
+  const fileId = row().draft.fileId;
+  const first = await deploy(state, 'publish', ref());
+  assert.equal(first.image.data, image.data);
+
+  const edit = { ...input, title: '新標題', image: undefined };
+  assert(call('admin.works.save', { ...edit, ...ref() }).ok);
+  const changed = await deploy(state, 'publish', ref());
+  assert.equal(changed.image, undefined);
+  context.cleanupWorks_();
+  assert(!items.get(fileId).trashed);
+
+  const removal = await deploy(state, 'unpublish', ref());
+  assert.equal(removal.title, edit.title);
+  assert.equal(removal.image, undefined);
+  assert(!JSON.stringify(removal).includes(fileId));
+  context.cleanupWorks_();
+  assert.equal(row().draft.title, edit.title);
+  assert.deepEqual(call('admin.works.image', ref()).data, image);
+  const saved = call('admin.works.save', { ...edit, ...ref() });
+  assert.equal(saved.data.draft.hasImage, true);
+  const again = await deploy(state, 'publish', ref());
+  assert.equal(again.exists, false);
+  assert.deepEqual(again.image, first.image);
+  assert.equal(row().published.title, edit.title);
+  assert(!row().draft);
+});
+
+test('下架時保留未公開的文字與替換圖片，發布程式只收到公開版本', async () => {
+  const replacement = {
+    type: 'image/png',
+    data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  };
+  for (const newImage of [undefined, replacement]) {
+    const state = service();
+    const { call, context } = state;
+    const row = () => context.readRow_('Works', input.id);
+    const ref = () => ({ id: input.id, revision: row().revision });
+    assert(call('admin.works.save', input).ok);
+    await deploy(state, 'publish', ref());
+    const draft = { ...input, ...ref(), title: '未公開的標題', order: 3, image: newImage };
+    assert(call('admin.works.save', draft).ok);
+    context.cleanupWorks_();
+    const removal = await deploy(state, 'unpublish', ref());
+    assert.equal(removal.title, input.title);
+    assert.equal(removal.order, input.order);
+    assert.equal(removal.image, undefined);
+    context.cleanupWorks_();
+    assert.equal(row().draft.title, draft.title);
+    assert.equal(row().draft.order, draft.order);
+    assert.deepEqual(call('admin.works.image', ref()).data, newImage ?? image);
+  }
+});
+
+test('舊作品沒有私人原圖時，先備份公開展示圖才能下架，備份失敗不改動作品', async () => {
+  const state = service();
+  const { call, context, jobs } = state;
+  const ref = seedLegacy(context);
+  const row = () => context.readRow_('Works', ref.id);
+  const before = row();
+  const downloads = [];
+  context.fetchPublishedImage_ = (id, version) => {
+    downloads.push({ id, version });
+    if (downloads.length === 1) throw new Error('模擬備份失敗');
+    return image;
+  };
+  assert.equal(call('admin.works.unpublish', ref).ok, false);
+  assert.deepEqual(downloads, [{ id: ref.id, version: 'main' }]);
+  assert.deepEqual(row(), before);
+  assert.equal(jobs.length, 0);
+  assert.equal(context.sheetRows_('PublishJobs').length, 0);
+
+  const removal = await deploy(state, 'unpublish', ref);
+  assert.equal(downloads.length, 2);
+  assert.deepEqual(downloads[1], downloads[0]);
+  assert.equal(removal.image, undefined);
+  context.cleanupWorks_();
+  const draft = { id: ref.id, revision: row().revision };
+  assert.deepEqual(call('admin.works.image', draft).data, image);
+  const repost = await deploy(state, 'publish', draft);
+  assert.equal(repost.image.data, image.data);
+  assert.equal(downloads.length, 2);
+});
+
+test('舊作品已有換圖草稿時，下架不必再下載公開圖', async () => {
+  const state = service();
+  const { call, context } = state;
+  const ref = seedLegacy(context);
+  const saved = call('admin.works.save', { ...input, ...ref });
+  assert.equal(saved.ok, true);
+  let downloads = 0;
+  context.fetchPublishedImage_ = () => {
+    downloads++;
+    throw new Error('不應下載公開圖');
+  };
+  const removal = await deploy(state, 'unpublish', { id: ref.id, revision: saved.data.revision });
+  assert.equal(downloads, 0);
+  assert.equal(removal.image, undefined);
+  const { revision, draft } = context.readRow_('Works', ref.id);
+  assert.equal(draft.title, input.title);
+  assert.deepEqual(call('admin.works.image', { id: ref.id, revision }).data, image);
+});
+
+test('缺少發布設定時仍可儲存草稿，發布和下架都不建立失敗的工作', () => {
+  const { call, context, jobs, props } = service();
+  delete props.GITHUB_APP_ID;
+  const saved = call('admin.works.save', input);
+  assert.equal(saved.ok, true);
+  const published = seedLegacy(context);
+  context.fetchPublishedImage_ = () => image;
+  for (const [action, ref] of [
+    ['publish', { id: input.id, revision: saved.data.revision }],
+    ['unpublish', published],
+  ]) {
+    const before = context.readRow_('Works', ref.id);
+    assert.equal(call('admin.works.' + action, ref).error.code, 'CONFIG');
+    assert.deepEqual(context.readRow_('Works', ref.id), before);
+    const item = call('admin.works.list').data.works.find((work) => work.id === ref.id);
+    assert.equal(item.job, undefined);
+  }
+  assert.equal(context.sheetRows_('PublishJobs').length, 0);
+  assert.equal(jobs.length, 0);
+});
+
+test('發布前撤權或派送失敗，沒有公開新草稿，失敗原因不含原始例外', () => {
   const { call, context, jobs, props } = service();
   call('admin.works.save', input);
   context.dispatchRelease_ = () => {
@@ -299,6 +474,9 @@ test('發布前撤權或派送失敗，沒有公開新草稿', () => {
   assert(!JSON.stringify(failed).includes('secret'));
   const row = context.readRow_('Works', input.id);
   assert.equal(row.job.status, 'failed');
+  const failure = context.readRow_('PublishJobs', row.job.jobId);
+  assert.equal(failure.status, 'failed');
+  assert(!JSON.stringify([row.job, failure]).includes('secret backend info'));
   assert(row.draft && !row.published);
   context.dispatchRelease_ = (id) => jobs.push(id);
   assert(call('admin.works.retry', { id: input.id, revision: row.revision }).ok);
@@ -409,4 +587,47 @@ test('建立試算表中斷可重試。遺失私人目錄設定時不重建或�
   assert(!props.ROOT_FOLDER_ID);
   assert.equal(items.size, count + 1);
   assert.deepEqual(fallback, []);
+});
+
+test('舊圖備份只接受固定來源的有效 WebP，拒絕重新導向或非圖片內容', async () => {
+  const state = service();
+  const { context, call, jobs } = state;
+  const ref = seedLegacy(context);
+  let status = 302;
+  let bytes = Buffer.from('not an image');
+  context.UrlFetchApp = {
+    fetch(url, options) {
+      assert.equal(
+        url,
+        'https://raw.githubusercontent.com/example/test-repo/main/src/assets/works/legacy.webp',
+      );
+      assert.equal(options.followRedirects, false);
+      assert.equal(options.headers, undefined);
+      return { getResponseCode: () => status, getContent: () => [...bytes] };
+    },
+  };
+  assert.equal(call('admin.works.unpublish', ref).error.code, 'GITHUB');
+  status = 200;
+  assert.equal(call('admin.works.unpublish', ref).error.code, 'VALIDATION');
+  assert.equal(jobs.length, 0);
+  bytes = Buffer.from(image.data, 'base64');
+  await deploy(state, 'unpublish', ref);
+  const item = context.readRow_('Works', ref.id);
+  assert.deepEqual(call('admin.works.image', { id: ref.id, revision: item.revision }).data, image);
+});
+
+test('私圖遭變更時拒絕下架，不把錯圖留在草稿', async () => {
+  const state = service();
+  const { call, context, jobs, items } = state;
+  const saved = call('admin.works.save', input).data;
+  const fileId = context.readRow_('Works', input.id).draft.fileId;
+  await deploy(state, 'publish', { id: input.id, revision: saved.revision });
+  const before = context.readRow_('Works', input.id);
+  items.get(fileId).getBlob = () => ({ getBytes: () => [1, 2, 3] });
+  assert.equal(
+    call('admin.works.unpublish', { id: input.id, revision: before.revision }).error.code,
+    'CONFLICT',
+  );
+  assert.deepEqual(context.readRow_('Works', input.id), before);
+  assert.equal(jobs.length, 1);
 });
