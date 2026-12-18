@@ -1,0 +1,40 @@
+---
+import BaseLayout from './BaseLayout.astro';
+interface Props {
+  title: string;
+  image?: ImageMetadata;
+  description?: string;
+  narrow?: boolean;
+}
+const { narrow, ...meta } = Astro.props;
+---
+
+<BaseLayout {...meta}>
+  <main id="main">
+    <div class:list={['panel', { narrow }]}>
+      <slot />
+    </div>
+  </main>
+</BaseLayout>
+<style>
+  main {
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding-block: 2rem;
+    background:
+      radial-gradient(ellipse closest-side, var(--sun) 0%, transparent 120%),
+      radial-gradient(#f9a925 2px, transparent 2.5px) 0 0 / 16px 16px,
+      var(--sun);
+  }
+  .panel {
+    width: min(700px, 92vw);
+    border-radius: 26px;
+    border: 6px solid var(--paper);
+    overflow: hidden;
+    box-shadow: 0 10px 0 rgb(137 56 10 / 18%);
+  }
+  .narrow {
+    width: min(520px, 92vw);
+  }
+</style>

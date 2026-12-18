@@ -1,0 +1,92 @@
+---
+import Icon from './Icon.astro';
+import { home, taipeiYear } from '../data/site';
+---
+
+<footer class="container">
+  <small lang="en">
+    Artworks © <time id="copyright-year">{taipeiYear()}</time> 勾勾 and respective rights holders.
+    <br />
+    Developed and maintained by 乾太.
+  </small>
+  <a href="#top">
+    <span
+      class="pup"
+      aria-hidden="true"
+      style={{ backgroundImage: 'url(' + home + 'images/street/walk-pixel.png)' }}
+    ></span>
+    回到頂端
+    <Icon name="arrow" />
+  </a>
+</footer>
+<script>
+  import { taipeiYear } from '../data/site';
+
+  const yearLabel = document.querySelector<HTMLTimeElement>('#copyright-year')!;
+  function updateYear() {
+    const now = new Date();
+    const year = taipeiYear(now);
+    yearLabel.textContent = year;
+
+    // Check daily at most, then wake at Taipei midnight on New Year's Day.
+    const nextYear = Date.parse(`${Number(year) + 1}-01-01T00:00:00+08:00`);
+    window.setTimeout(updateYear, Math.min(nextYear - now.getTime(), 86_400_000));
+  }
+  updateYear();
+</script>
+<style>
+  footer,
+  a {
+    display: flex;
+    align-items: center;
+  }
+  footer {
+    justify-content: space-between;
+    padding-block: clamp(34px, 4vw, 60px);
+    gap: 10px;
+  }
+  small {
+    font-family: system-ui, sans-serif;
+    font-weight: 500;
+    font-size: clamp(13px, 1.05vw, 16px);
+    line-height: 1.7;
+  }
+  a {
+    font: 900 clamp(14px, 1.3vw, 19px)/1.25 var(--display);
+    gap: 0.35em;
+    min-height: 44px;
+  }
+  a:hover {
+    color: #b43b1c;
+  }
+  a :global(svg) {
+    transform: rotate(-90deg);
+  }
+  .pup {
+    width: clamp(38px, 4vw, 56px);
+    aspect-ratio: 1;
+    background-size: 400% 100%;
+    image-rendering: pixelated;
+  }
+  @media (max-width: 560px) {
+    footer {
+      flex-direction: column-reverse;
+      text-align: center;
+      padding-block: 24px;
+      gap: 16px;
+    }
+    small {
+      font-size: clamp(11px, 3.45vw, 13px);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html[data-motion='on']) a:is(:hover, :focus-visible) .pup {
+      animation: step 0.56s steps(4) 3;
+    }
+    @keyframes step {
+      to {
+        background-position-x: calc(400% / 3);
+      }
+    }
+  }
+</style>

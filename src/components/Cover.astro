@@ -1,0 +1,337 @@
+---
+import { home, workUrl } from '../data/site';
+import type { Work } from '../data/works';
+import WaveSticker from './WaveSticker.astro';
+
+interface Props {
+  work?: Work;
+}
+
+const { work } = Astro.props;
+---
+
+<div class="cover">
+  <div class="dots" aria-hidden="true"></div>
+  <svg class="edge" aria-hidden="true" viewBox="0 0 1552 54" preserveAspectRatio="none">
+    <path d="M0 28Q100 -9 204 19C326 53 398 23 473 15S580 25 646 39S879 18 963 35S1205 61 1348 33Q1497 3 1552 16V54H0Z" />
+  </svg>
+  <div class:list={['stage', { solo: !work }]}>
+    <h1>
+      <img
+        class="word"
+        src={home + 'images/gougou.svg'}
+        alt="gougou"
+        width="823"
+        height="436"
+        fetchpriority="high"
+      />
+      <span class="subtitle">
+        勾勾的插畫集
+        <svg viewBox="0 0 442 49" aria-hidden="true">
+          <path d="M9 36Q180 -1 423 8Q434 8 429 17L300 45Q287 47 292 38L377 17Q202 12 12 47C4 49 0 40 9 36Z" />
+        </svg>
+      </span>
+    </h1>
+    {work && (
+      <a href={workUrl(work.id)} id="cover-art" aria-label={'放大作品，' + work.data.title}>
+        <div class="cutout">
+          {work.id === 'wave' ? (
+            <WaveSticker image={work.data.image} />
+          ) : (
+            <img
+              class="alternate"
+              alt={work.data.imageAlt}
+              src={work.data.image.src}
+              width={work.data.image.width}
+              height={work.data.image.height}
+            />
+          )}
+        </div>
+      </a>
+    )}
+    <button type="button" id="motion-toggle" aria-label="關閉動畫" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path
+          class="pause"
+          d="M5 5a2 2 0 0 1 2-2h1.2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zm9 0a2 2 0 0 1 2-2h1.2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2z"
+        />
+        <path class="play" d="M6 5q0-3 2.8-1.6L20 10.3q2.3 1.7 0 3.4L8.8 20.6Q6 22 6 19Z" />
+      </svg>
+    </button>
+    <svg class="heart" aria-hidden="true" viewBox="0 0 97 120">
+      <path
+        d="M61 107Q11 73 11 41C11 25 26 27 47 54C66 -4 94 -3 86 28Q84 37 54 111"
+        fill="none"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+        stroke="currentColor"
+        stroke-width="16"
+      />
+    </svg>
+    <svg class="twinkle left" aria-hidden="true" viewBox="0 0 100 106">
+      <path d="M47 5Q50 -4 54 6Q60 46 95 51Q104 54 94 57Q61 60 54 101Q50 111 47 101Q41 61 6 57Q-5 54 5 51Q41 46 47 5" />
+    </svg>
+    <svg class="twinkle right" aria-hidden="true" viewBox="0 0 100 106">
+      <path d="M48 4Q51 -3 54 6Q57 45 96 50Q104 54 94 58Q57 61 54 101Q50 111 47 101Q43 62 5 57Q-5 53 5 50Q42 44 48 4" />
+    </svg>
+    <svg class="rays" aria-hidden="true" viewBox="0 0 108 107">
+      <g stroke="var(--paper)" stroke-width="24">
+        <path
+          id="cheer"
+          d="M10 57L38 14M35 71L78 33M53 91L95 74"
+          fill="none"
+          stroke="inherit"
+          stroke-width="inherit"
+          stroke-linecap="round"
+        />
+      </g>
+      <use href="#cheer" stroke="var(--red)" stroke-width="11" />
+    </svg>
+  </div>
+</div>
+<style>
+  .cover {
+    position: relative;
+    background: var(--sun);
+    overflow: clip visible;
+    isolation: isolate;
+  }
+  .dots {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle closest-side, #ffa311 0 45%, transparent 53%) 0 0 / var(--step)
+        var(--step),
+      radial-gradient(circle closest-side, #ffa311 0 45%, transparent 53%) calc(var(--step) / 2)
+        calc(var(--step) / 2) / var(--step) var(--step);
+    --step: clamp(14px, 1.48vw, 25px);
+    mask-image:
+      radial-gradient(ellipse 22% 44% at 0 0, black, transparent),
+      radial-gradient(ellipse 21% 49% at 103% -6%, black, transparent),
+      radial-gradient(ellipse 28% 45% at 0% 105%, black, transparent),
+      radial-gradient(ellipse 33% 77% at 104% 103%, black, transparent);
+  }
+  .edge {
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    width: 100%;
+    height: 9%;
+    fill: var(--paper);
+  }
+  .stage {
+    width: min(100%, 1580px);
+    margin: auto;
+    position: relative;
+    aspect-ratio: 1552 / 597;
+    container-type: inline-size;
+  }
+  h1 {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .word {
+    position: absolute;
+    width: 52.7%;
+    left: 2.1%;
+    top: 6.4%;
+  }
+  .subtitle {
+    position: absolute;
+    display: inline-block;
+    top: 62%;
+    left: 15.8%;
+    font: 900 4.18cqw/1.22 var(--display);
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    transform: rotate(-6deg);
+  }
+  .subtitle svg {
+    position: absolute;
+    top: 93%;
+    width: 102%;
+    height: auto;
+    left: 0;
+    fill: var(--red);
+  }
+  #cover-art {
+    position: absolute;
+    top: -7.4%;
+    left: 49.1%;
+    width: 42.7%;
+    cursor: zoom-in;
+    border-radius: 50%;
+  }
+  .cutout {
+    pointer-events: none;
+  }
+  #motion-toggle {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    left: 2.7%;
+    bottom: 9%;
+    isolation: isolate;
+    font-size: 19px;
+    color: var(--ink);
+    border-radius: 50%;
+  }
+  #motion-toggle::before {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    border-radius: inherit;
+    background: var(--paper);
+    box-shadow: 0 3px 0 #c86c1e66;
+    z-index: -1;
+  }
+  #motion-toggle:hover::before {
+    background: var(--ink);
+  }
+  #motion-toggle:hover {
+    color: var(--paper);
+  }
+  #motion-toggle[aria-pressed='false'] .play,
+  #motion-toggle[aria-pressed='true'] .pause {
+    display: none;
+  }
+  .alternate {
+    transform: rotate(6deg);
+    width: 86%;
+    height: 36cqw;
+    object-fit: contain;
+    margin: 3cqw auto;
+    background: white;
+    border-radius: 8%;
+    border: 0.8cqw solid var(--paper);
+    box-shadow: 1cqw 1cqw #ec8c1999;
+  }
+  .heart,
+  .twinkle,
+  .rays {
+    position: absolute;
+    height: auto;
+    color: var(--red);
+    fill: var(--paper);
+    pointer-events: none;
+    overflow: visible;
+  }
+  .heart {
+    width: 6.1%;
+    left: 56.2%;
+    top: 5%;
+  }
+  .twinkle.left {
+    width: 4.4%;
+    left: 44.7%;
+    top: 50%;
+  }
+  .twinkle.right {
+    width: 6.4%;
+    right: 5%;
+    top: 61%;
+    transform: rotate(12deg);
+  }
+  .rays {
+    width: 6.3%;
+    right: 2.8%;
+    top: 9%;
+  }
+  .solo h1 {
+    transform: translateX(21%);
+  }
+  .solo .heart {
+    left: 76%;
+  }
+  .solo .rays {
+    display: none;
+  }
+  @media (min-width: 561px) and (max-width: 1050px) {
+    #motion-toggle {
+      bottom: 5.7%;
+      left: 4.8%;
+    }
+  }
+  @media (min-width: 561px) and (max-width: 680px) {
+    #motion-toggle {
+      bottom: 4.8%;
+    }
+    #motion-toggle::before {
+      inset: 7px;
+    }
+  }
+  @media (max-width: 560px) {
+    #motion-toggle {
+      bottom: 6%;
+      left: 3.4%;
+    }
+    .stage {
+      aspect-ratio: 100 / 111;
+    }
+    .word {
+      width: 78%;
+      left: 2.7%;
+      top: 2.4%;
+    }
+    .subtitle {
+      font-size: 5.82cqw;
+      left: 21.5%;
+      top: 32.3%;
+    }
+    #cover-art {
+      width: 67%;
+      left: 24%;
+      top: 37.8%;
+    }
+    .alternate {
+      height: 71cqw;
+      margin-top: 7cqw;
+    }
+    .heart {
+      width: 10%;
+      top: 5.5%;
+      left: 85%;
+      transform: rotate(13deg);
+    }
+    .twinkle.left {
+      left: 9%;
+      top: 54%;
+      width: 8.5%;
+    }
+    .twinkle.right {
+      width: 9%;
+      right: 5%;
+      top: 80%;
+    }
+    .rays {
+      top: 44.2%;
+      width: 9.8%;
+      right: 3%;
+    }
+    .edge {
+      height: 5.2%;
+    }
+    .dots {
+      mask-image:
+        radial-gradient(ellipse 72% 32% at 0 -4%, black, transparent),
+        radial-gradient(ellipse 46% 59% at 106% 14%, black, transparent),
+        radial-gradient(ellipse 56% 54% at -7% 102%, black, transparent),
+        radial-gradient(ellipse 50% 37% at 110% 100%, black, transparent);
+    }
+    .solo {
+      aspect-ratio: 100 / 60;
+    }
+    .solo h1 {
+      transform: translateX(5%);
+    }
+    .solo .subtitle {
+      top: 58%;
+    }
+    .solo .heart {
+      left: 88%;
+    }
+  }
+</style>

@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Icon from '../components/Icon.astro';
+import { home } from '../data/site';
+---
+
+<BaseLayout title="找不到這一頁" description="這頁走丟了，回去看看勾勾的插畫吧。" noindex>
+  <main id="main">
+    <img src={home + 'favicon.svg'} width="136" height="110" alt="" />
+    <h1>這頁走丟了</h1>
+    <a href={home}>
+      回去看作品 <Icon name="arrow" />
+    </a>
+  </main>
+</BaseLayout>
+<style>
+  main {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 24px;
+    min-height: 100dvh;
+    font-family: var(--display);
+    font-weight: 900;
+    background:
+      radial-gradient(ellipse closest-side, var(--sun) 20%, transparent 140%),
+      radial-gradient(#f9a925 2px, transparent 2.5px) 0 0/16px 16px,
+      var(--sun);
+  }
+  h1 {
+    font-size: clamp(34px, 5vw, 64px);
+    font-weight: 900;
+  }
+  a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 14px 24px;
+    border-radius: 50px;
+  }
+  a:hover {
+    background: #833816;
+  }
+</style>

@@ -1,0 +1,65 @@
+---
+interface Props {
+  image: ImageMetadata;
+}
+const { image } = Astro.props;
+---
+
+<!-- This cut line belongs to the 1128 × 1280 waving illustration only.
+     The source remains intact for the gallery, viewer and shared links. -->
+<svg class="sticker" viewBox="-14 -16 1160 1296" aria-hidden="true">
+  <defs>
+    <path
+      id="wave-edge"
+      d="
+      M 468 388
+      C 389 359 288 282 315 231
+      Q 320 220 342 217 L 475 190 L 442 168
+      Q 475 166 519 154 Q 498 112 501 83
+      Q 549 95 598 115 Q 605 86 627 51 L 652 106
+      C 691 66 739 19 759 15 C 804 7 821 151 814 258
+      L 827 239 L 831 284 Q 851 272 861 214 Q 885 227 903 253
+      Q 918 258 932 277 L 965 223
+      C 996 182 1049 207 1021 264 C 1071 242 1115 285 1067 315
+      C 1115 309 1129 356 1087 366
+      C 1112 372 1108 406 1083 409 Q 1047 414 1045 426
+      L 1019 483 L 1021 579 Q 1021 596 1006 605 L 959 640
+      Q 945 697 915 811 L 919 897 Q 920 943 904 954
+      L 834 1003 Q 802 1115 733 1174 L 694 1180
+      C 573 1255 540 1243 448 1194
+      C 381 1209 291 1186 294 1118 Q 259 1112 236 1115
+      Q 212 1119 204 1083 L 189 1035 Q 151 1017 139 1014
+      Q 115 1023 97 1024 C 42 1023 17 962 43 885
+      Q 62 828 56 797 C 52 740 63 724 88 710 L 94 697
+      Q 110 703 126 702 L 130 694 Q 173 708 184 737
+      L 205 787 Q 246 783 279 787
+      C 23 674 134 407 334 469 C 285 496 285 551 332 553
+      Q 387 558 410 595 L 416 598 L 453 581
+      Q 398 541 383 460 L 445 479 L 456 455 L 422 465 L 420 458
+      L 463 441 L 456 434 L 421 434 L 420 426 L 457 422
+      L 449 411 L 473 416 Z"
+    />
+    <clipPath id="wave-clip">
+      <use href="#wave-edge" />
+    </clipPath>
+  </defs>
+  <g stroke-linejoin="round" stroke-width="42">
+    <use
+      href="#wave-edge"
+      transform="translate(10 18)"
+      fill="#ec8c19"
+      stroke="#ec8c19"
+      opacity=".66"
+    />
+    <use href="#wave-edge" fill="white" stroke="#fffbef" />
+  </g>
+  <image href={image.src} width="1128" height="1280" clip-path="url(#wave-clip)" />
+</svg>
+<style>
+  .sticker {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    transform: rotate(9deg);
+  }
+</style>

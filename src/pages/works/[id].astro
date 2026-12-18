@@ -1,0 +1,25 @@
+---
+import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Viewer from '../../components/Viewer.astro';
+import { getWorks } from '../../data/works';
+
+export const getStaticPaths = (async () => {
+  const works = await getWorks();
+  return works.map((work, index) => ({
+    params: { id: work.id },
+    props: { works, index },
+  }));
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { works, index } = Astro.props;
+const { title, imageAlt, image } = works[index].data;
+---
+
+<BaseLayout title={title} description={imageAlt} image={image}>
+  <main id="main">
+    <h1 class="sr">{title}</h1>
+    <Viewer works={works} index={index} />
+  </main>
+</BaseLayout>

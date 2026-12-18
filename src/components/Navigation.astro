@@ -1,0 +1,124 @@
+---
+import SocialLinks from './SocialLinks.astro';
+import commission from '../data/commission.json';
+import { configured, loginOnly } from '../services/api';
+import { home, aboutUrl, commissionUrl } from '../data/site';
+const open = !configured && !loginOnly && commission.open;
+---
+
+<header class="container" id="top">
+  <a class="brand" href={home} aria-label="勾勾 gougou 首頁">
+    <img width="84" height="68" src={home + 'favicon.svg'} alt="" />
+    勾勾
+    <svg aria-hidden="true" fill="none" viewBox="0 0 32 50">
+      <path
+        d="M5 12L18 3M9 25L27 26M5 38L17 47"
+        stroke="#ff8428"
+        stroke-width="7"
+        stroke-linecap="round"
+      />
+    </svg>
+  </a>
+  <nav aria-label="主要導覽">
+    <a id="meet" href={aboutUrl}>
+      關於勾勾
+    </a>
+    <a id="commission-link" href={commissionUrl} class:list={[{ open }]}>
+      {open ? '開放委託' : '委託資訊'}
+    </a>
+  </nav>
+  <div class="channels">
+    <SocialLinks header />
+  </div>
+</header>
+<style>
+  header,
+  nav,
+  a {
+    display: flex;
+    align-items: center;
+  }
+  header {
+    gap: clamp(14px, 2.2vw, 34px);
+    height: clamp(70px, 5.4vw, 88px);
+    font-family: var(--display);
+    font-weight: 900;
+  }
+  a {
+    min-height: 44px;
+    position: relative;
+    z-index: 2;
+    line-height: 1.2;
+  }
+  .brand {
+    margin-right: auto;
+    gap: 0.19em;
+    font-size: clamp(29px, 2.7vw, 44px);
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+  .brand img {
+    width: 1.59em;
+  }
+  .brand svg {
+    margin-left: 0.06em;
+    width: 0.64em;
+    height: 1.04em;
+    overflow: visible;
+  }
+  nav {
+    font-size: clamp(17px, 1.46vw, 24px);
+    gap: clamp(18px, 2.1vw, 34px);
+  }
+  .channels {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+  }
+  .open {
+    color: #b73312;
+  }
+  @media (min-width: 851px) {
+    .channels::before {
+      content: '';
+      width: 2px;
+      height: 22px;
+      background: #dec5aa;
+      margin-right: clamp(9px, 1.2vw, 20px);
+    }
+  }
+  nav a:hover {
+    color: #bf3816;
+  }
+  @media (max-width: 680px) {
+    header {
+      height: 63px;
+      gap: clamp(9px, 3.5vw, 18px);
+    }
+    nav {
+      font-size: clamp(14px, 4vw, 17px);
+      gap: clamp(9px, 3.5vw, 18px);
+    }
+    .brand {
+      font-size: clamp(22px, 6.3vw, 29px);
+    }
+  }
+  @media (max-width: 420px) {
+    .brand svg {
+      display: none;
+    }
+    .brand {
+      font-size: clamp(20px, 5.8vw, 24px);
+    }
+  }
+  @media (max-width: 365px) {
+    nav,
+    header {
+      gap: 9px;
+    }
+    header {
+      width: 94%;
+    }
+  }
+</style>

@@ -1,0 +1,41 @@
+{
+  "name": "gougou-pages",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev --host 127.0.0.1",
+    "build": "astro build",
+    "preview": "astro preview --host 127.0.0.1",
+    "check": "astro check",
+    "test:site": "node scripts/check-site.mjs",
+    "format": "prettier --write src scripts astro.config.mjs",
+    "prototype": "astro build --config prototype/astro.config.mjs && astro preview --config prototype/astro.config.mjs --host 127.0.0.1 --port 4377 --ignore-lock",
+    "test:prototype": "node --experimental-strip-types --test prototype/*.test.mjs",
+    "build:backend": "node scripts/build-backend.mjs",
+    "test": "npm run build:backend && node --test tests/*.test.mjs",
+    "setup:keys": "node scripts/setup-keys.mjs"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "3.7.7",
+    "astro": "7.4.14"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "node-forge": "1.4.5",
+    "prettier": "^3.10.1",
+    "prettier-plugin-astro": "^1.1.2",
+    "sharp": "0.35.6",
+    "typescript": "~5.9.3",
+    "yaml": "2.9.1"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "description": "勾勾 gougou 的插畫作品集",
+  "overrides": {
+    "svgo@4.1.0": {
+      "css-what": "8.1.0"
+    }
+  }
+}

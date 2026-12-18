@@ -1,0 +1,121 @@
+:root {
+  --ink: #502513;
+  --paper: #fff8e9;
+  --red: #fa5934;
+  --sun: #ffcf2a;
+  --focus: #00727d;
+  --night: #281712;
+  --display: 'GenSen', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  font-family: 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+button {
+  font: inherit;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+}
+.sr,
+.skip:not(:focus) {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.skip:focus {
+  position: fixed;
+  z-index: 3;
+  top: 12px;
+  left: 12px;
+  padding: 10px;
+  background: white;
+  color: var(--ink);
+}
+.container {
+  width: min(93.4%, 1476px);
+  margin-inline: auto;
+}
+dialog {
+  border: none;
+  padding: 0;
+  margin: auto;
+  color: var(--ink);
+}
+dialog::backdrop {
+  background: rgb(39 18 8 / 0.68);
+}
+.close,
+[data-step] {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: inherit;
+}
+.close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  font-size: 22px;
+}
+.close:hover,
+[data-step]:hover {
+  color: var(--sun);
+}
+@media (max-width: 680px) {
+  .container {
+    width: 91%;
+  }
+  .close {
+    top: 8px;
+    right: 8px;
+  }
+}
+@font-face {
+  font-family: 'GenSen';
+  src: url('../assets/fonts/gensen-heavy.woff2') format('woff2');
+  font-weight: 900;
+  font-display: swap;
+}

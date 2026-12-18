@@ -1,0 +1,228 @@
+// 公開狀態只包含開關與版本。未設定時維持關閉，讀取錯誤由前端停用表單。
+function commissionStatus_() {
+  const state = readRow_('Settings', 'commission');
+  if (!state) return { open: false, revision: 0 };
+  requireValue_(
+    typeof state.open === 'boolean' && Number.isSafeInteger(state.revision) && state.revision >= 0,
+    '無法確認委託狀態。',
+    'CONFIG',
+  );
+  return { open: state.open, revision: state.revision };
+}
+
+function requestAction_(action, payload, actor) {
+  if (action === 'commission.status') return commissionStatus_();
+  if (action === 'requests.submit') return submitRequest_(payload);
+
+  requireValue_(actor && actor.id && actor.expiresAt > Date.now(), '請重新登入。', 'AUTH');
+  if (action === 'admin.commission.set') {
+    requireValue_(typeof payload.open === 'boolean', '請選擇收件狀態。');
+    return lock_(() => {
+      const current = commissionStatus_();
+      requireValue_(
+        current.revision === payload.revision,
+        '收件狀態已更新，請重新整理。',
+        'CONFLICT',
+      );
+      const state = { open: payload.open, revision: current.revision + 1 };
+      writeRow_('Settings', 'commission', state);
+      writeRow_('History', randomKey_(), {
+        actor: actor.id,
+        action,
+        ...state,
+        at: new Date().toISOString(),
+      });
+      return state;
+    });
+  }
+  if (action === 'admin.requests.list') {
+    const requests = sheetRows_('Requests').map(({ data }) => requestSummary_(data));
+    return { requests: requests.sort((a, b) => b.createdAt.localeCompare(a.createdAt)) };
+  }
+  requireValue_(
+    ['admin.requests.get', 'admin.requests.update'].includes(action),
+    '未知的委託操作。',
+  );
+  const { receipt, status, revision } = payload;
+  requireValue_(
+    typeof receipt === 'string' && /^GG-[A-Za-z0-9_-]{20}$/.test(receipt),
+    '無效的收件編號。',
+  );
+  function get() {
+    const item = readRow_('Requests', receipt);
+    requireValue_(item && item.receipt === receipt, '找不到這筆委託。', 'NOT_FOUND');
+    return item;
+  }
+  if (action === 'admin.requests.get') return requestDetails_(get());
+  requireValue_(['待查看', '洽談中', '已婉拒', '已接案'].includes(status), '委託狀態有誤。');
+  const updated = lock_(() => {
+    const current = get();
+    requireValue_(current.revision === revision, '委託狀態已更新，請重新整理。', 'CONFLICT');
+    const at = new Date().toISOString();
+    const result = { ...current, status, revision: revision + 1, updatedAt: at };
+    writeRow_('Requests', receipt, result);
+    writeRow_('History', randomKey_(), { actor: actor.id, action, receipt, status, at });
+    return result;
+  });
+  return requestDetails_(updated);
+}
+
+function requestSummary_(item) {
+  const { receipt, name, status, createdAt, revision } = item;
+  return { receipt, name, status, createdAt, revision, hasImage: Boolean(item.image) };
+}
+
+function requestDetails_(item) {
+  const { contact, details, updatedAt, image } = item;
+  const result = { ...requestSummary_(item), contact, details, updatedAt };
+  if (image) {
+    const file = safeFile_('requests', image.id);
+    const invalid = '附件內容已變更，請檢查私人資料夾。';
+    requireValue_(
+      file.getName() === image.name &&
+        image.name.startsWith(item.receipt + '.') &&
+        file.getSize() <= 5 * 1024 * 1024 &&
+        file.getMimeType() === image.type,
+      invalid,
+    );
+    const data = Utilities.base64Encode(file.getBlob().getBytes());
+    requireValue_(digest_(data) === image.hash, invalid);
+    result.image = { type: image.type, data };
+  }
+  return result;
+}
+
+// 只保存每日總量和最近十分鐘的聯絡方式摘要。ScriptLock 內計入上傳嘗試，
+// 防止多個請求同時通過檢查。成功回執的重查不計入新投件。
+function checkRequestRate_() {
+  const props = PropertiesService.getScriptProperties();
+  const now = Date.now();
+  const rate = JSON.parse(props.getProperty('REQUEST_RATE') || '{}');
+  if (!rate.day || now >= rate.day + 86400000) {
+    rate.day = now;
+    rate.total = 0;
+  }
+  rate.recent = (rate.recent || []).filter(([time]) => now - time < 600000);
+  return { props, now, rate };
+}
+
+function reserveRequest_(contact) {
+  const { props, now, rate } = checkRequestRate_();
+  const hash = digest_(contact.toLowerCase()).slice(0, 22);
+  requireValue_(
+    rate.total < 80 &&
+      rate.recent.length < 20 &&
+      rate.recent.filter(([, key]) => key === hash).length < 3,
+    '短時間內收到太多委託，請稍後再試。',
+    'RATE_LIMIT',
+  );
+  rate.recent.push([now, hash]);
+  rate.total++;
+  props.setProperty('REQUEST_RATE', JSON.stringify(rate));
+}
+
+function submitRequest_(payload) {
+  const { requestId, consent, image, website } = payload;
+  requireValue_(
+    typeof requestId === 'string' &&
+      /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(requestId) &&
+      consent === true &&
+      (website === undefined || website === ''),
+    '請確認資料及同意欄。',
+  );
+  function text(value, limit) {
+    requireValue_(
+      typeof value === 'string' &&
+        value.trim() &&
+        value.trim().length <= limit &&
+        !/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value),
+      '欄位內容或長度有誤。',
+    );
+    return value.trim();
+  }
+  const name = text(payload.name, 40);
+  const contact = text(payload.contact, 120);
+  const details = text(payload.details, 1500);
+  const hasImage = image !== undefined;
+  const bytes = hasImage ? imageBytes_(image, 5 * 1024 * 1024) : null;
+  const hash = hasImage ? digest_(image.data) : null;
+  const fingerprint = digest_(
+    JSON.stringify([name, contact, details, hash, hasImage ? image.type : null]),
+  );
+  // 由瀏覽器隨機 UUID 導出固定索引，私人資料不進入編號。沒有公開查單管道。
+  const receipt = 'GG-' + digest_('request:' + requestId).slice(0, 20);
+  function check(expected) {
+    const existing = readRow_('Requests', receipt);
+    if (existing) {
+      requireValue_(existing.fingerprint === fingerprint, '這個編號已收到其他內容。', 'CONFLICT');
+      return null;
+    }
+    const state = commissionStatus_();
+    requireValue_(
+      state.open && (expected === undefined || expected === state.revision),
+      '委託收件狀態已變更，請重新確認。',
+      'CLOSED',
+    );
+    if (expected === undefined) reserveRequest_(contact);
+    return state.revision;
+  }
+  let staged;
+  let writing = false;
+  try {
+    let attachment;
+    let revision;
+    if (hasImage) {
+      revision = lock_(() => check());
+      if (revision === null) return { receipt };
+      // Drive 寫入較慢，離開鎖再傳檔。最終鎖內需要重查回執、開關與版本。
+      const folder = privateFolder_('requests');
+      const filename = receipt + '.' + randomKey_().slice(0, 20) + '.' + image.type.split('/')[1];
+      staged = folder.createFile(Utilities.newBlob(bytes, image.type, filename));
+      insideRoot_(staged, folder);
+      attachment = { id: staged.getId(), name: filename, type: image.type, hash };
+    }
+    return lock_(() => {
+      if (check(revision) !== null) {
+        const now = new Date().toISOString();
+        writing = true;
+        writeRow_('Requests', receipt, {
+          receipt,
+          fingerprint,
+          name,
+          contact,
+          details,
+          consent,
+          image: attachment,
+          revision: 1,
+          status: '待查看',
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      return { receipt };
+    });
+  } finally {
+    // 已嘗試寫入試算表時可能是回覆中斷，不能貿然刪圖。交由每日工作核對。
+    if (staged && !writing) staged.setTrashed(true);
+  }
+}
+
+function cleanupRequestFiles_() {
+  lock_(() => {
+    const { props, rate } = checkRequestRate_();
+    props.setProperty('REQUEST_RATE', JSON.stringify(rate));
+  });
+  const cutoff = Date.now() - 86400000;
+  const retained = new Set(sheetRows_('Requests').map(({ data }) => data.image && data.image.id));
+  const files = privateFolder_('requests').getFiles();
+  while (files.hasNext()) {
+    const file = files.next();
+    if (
+      /^GG-[\w-]{20}\.[a-f0-9]{20}\.(png|jpeg|webp)$/.test(file.getName()) &&
+      !retained.has(file.getId()) &&
+      file.getDateCreated().getTime() < cutoff
+    ) {
+      safeFile_('requests', file.getId()).setTrashed(true);
+    }
+  }
+}

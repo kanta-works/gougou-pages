@@ -1,0 +1,158 @@
+---
+import Icon from './Icon.astro';
+import { home, workUrl } from '../data/site';
+import type { Work } from '../data/works';
+interface Props {
+  works: Work[];
+  index?: number;
+}
+const { works, index } = Astro.props;
+const current = index === undefined ? undefined : works[index];
+const total = works.length;
+const neighbour = (step: number) =>
+  index === undefined ? home : workUrl(works[(index + step + total) % total].id);
+---
+
+<div class="lightbox">
+  <a class="close" href={current ? home + '#work-' + current.id : home} aria-label="關閉作品">
+    <Icon name="close" />
+  </a>
+  {total > 1 && (
+    <a class="back" data-step="-1" href={neighbour(-1)} aria-label="上一張">
+      <Icon name="arrow" />
+    </a>
+  )}
+  <img
+    id="full"
+    src={current?.data.image.src}
+    width={current?.data.image.width}
+    height={current?.data.image.height}
+    alt={current?.data.imageAlt ?? ''}
+  />
+  {total > 1 && (
+    <a data-step="1" href={neighbour(1)} aria-label="下一張">
+      <Icon name="arrow" />
+    </a>
+  )}
+  <span id="position" role="status" aria-atomic="true">
+    <span id="view-title">{current?.data.title}</span>
+    <span id="number">{index !== undefined && `${index + 1} / ${total}`}</span>
+    <span class="sr" id="description">
+      {current && '，' + current.data.imageAlt}
+    </span>
+  </span>
+</div>
+<script>
+  import { enableViewerKeys } from '../scripts/viewer';
+  enableViewerKeys();
+</script>
+<style>
+  .lightbox {
+    position: relative;
+    width: 100%;
+    height: 100dvh;
+    display: grid;
+    place-items: center;
+    grid-template-columns: 1fr minmax(0, auto) 1fr;
+    grid-template-rows: minmax(0, 1fr);
+    padding: 24px 2vw 70px;
+    gap: 2vw;
+    background: var(--night);
+    color: var(--paper);
+    --focus: var(--sun);
+  }
+  #full {
+    grid-column: 2;
+    width: auto;
+    max-width: min(80vw, 92vw - 112px);
+    max-height: 100%;
+    object-fit: contain;
+  }
+  .lightbox a {
+    font-size: 24px;
+    border-radius: 50%;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  .lightbox .close {
+    color: var(--paper);
+    background: rgb(255 248 234 / 12%);
+  }
+  .lightbox a:hover {
+    color: var(--ink);
+    background: var(--sun);
+  }
+  .back :global(svg) {
+    transform: rotate(180deg);
+  }
+  #position {
+    position: absolute;
+    bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    max-width: calc(100% - 148px);
+    white-space: nowrap;
+  }
+  #view-title {
+    font: 900 19px/1.4 var(--display);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #number {
+    color: var(--sun);
+    font:
+      750 15px/1.5 ui-rounded,
+      system-ui,
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.08em;
+  }
+  @media (max-width: 680px) {
+    .lightbox {
+      padding: 68px 10px 84px;
+      grid-template-columns: 100%;
+      gap: 0;
+    }
+    #full {
+      grid-column: 1;
+      max-width: 100%;
+    }
+    #position {
+      bottom: 28px;
+      gap: 10px;
+    }
+    #view-title {
+      font-size: 17px;
+    }
+    [data-step] {
+      position: absolute;
+      bottom: 16px;
+    }
+    [data-step='-1'] {
+      left: max(14px, 50% - 152px);
+    }
+    [data-step='1'] {
+      right: max(14px, 50% - 152px);
+    }
+  }
+  @media (max-height: 480px) and (orientation: landscape) {
+    .lightbox {
+      grid-template-columns: 1fr minmax(0, auto) 1fr;
+      padding: 10px 8px 38px;
+    }
+    #position {
+      bottom: 7px;
+    }
+    #view-title {
+      font-size: 16px;
+    }
+    #full {
+      grid-column: 2;
+      max-width: min(72vw, 100vw - 128px);
+    }
+    [data-step] {
+      position: static;
+    }
+  }
+</style>

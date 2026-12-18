@@ -1,0 +1,173 @@
+---
+import { Image } from 'astro:assets';
+import SocialLinks from './SocialLinks.astro';
+import Icon from './Icon.astro';
+import { home, site } from '../data/site';
+import type { Work } from '../data/works';
+
+interface Props {
+  portrait?: Work;
+  standalone?: boolean;
+}
+
+const { portrait, standalone = false } = Astro.props;
+const Heading = standalone ? 'h1' : 'h2';
+---
+
+<article class:list={['profile', { 'with-portrait': portrait }]}>
+  <a class="close" href={home} aria-label="關閉介紹">
+    <Icon name="close" />
+  </a>
+  {portrait && (
+    <div class="print">
+      <Image
+        src={portrait.data.image}
+        alt={portrait.data.imageAlt}
+        width={510}
+        loading="eager"
+        fetchpriority={standalone ? 'auto' : 'low'}
+        quality={88}
+      />
+    </div>
+  )}
+  <div class="bio">
+    <Heading id="about-title">
+      勾勾 <span lang="en">gougou</span>
+    </Heading>
+    {site.introduction.map((paragraph) => (
+      <p>{paragraph}</p>
+    ))}
+    <div class="channels">
+      <SocialLinks />
+    </div>
+  </div>
+</article>
+<style>
+  .profile {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding: 64px 44px 52px;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .with-portrait {
+    display: grid;
+    grid-template-columns: 42% minmax(0, 1fr);
+    align-items: center;
+    gap: 8%;
+  }
+  .with-portrait::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 63% 0 0;
+    border-radius: 0 45% 48% 0 / 0 70% 50% 0;
+    background:
+      radial-gradient(#f9a925 1.8px, transparent 2px) 0 0 / 13px 13px,
+      var(--sun);
+  }
+  .print {
+    position: relative;
+    padding: 8px;
+    background: white;
+    border-radius: 10px;
+    transform: rotate(-5deg);
+    box-shadow: 0 6px 0 rgb(113 54 14 / 14%);
+  }
+  .print::after {
+    content: '';
+    position: absolute;
+    width: 44%;
+    height: clamp(20px, 3vw, 26px);
+    top: 0;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(9deg);
+    background: repeating-linear-gradient(120deg, transparent 0 7px, #fff5 7px 10px), var(--red);
+  }
+  .profile .close {
+    border-radius: 50%;
+    color: var(--paper);
+    background: var(--ink);
+  }
+  .profile .close:hover {
+    color: var(--ink);
+    background: var(--sun);
+  }
+  #about-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.25em;
+    font: 900 clamp(34px, 5vw, 44px)/1.2 var(--display);
+  }
+  #about-title span {
+    display: inline-block;
+    font:
+      900 0.66em/1 ui-rounded,
+      'Arial Rounded MT Bold',
+      system-ui,
+      sans-serif;
+    letter-spacing: -0.045em;
+    transform: translateY(-0.1em) rotate(-7deg);
+  }
+  #about-title span::after {
+    content: '';
+    position: absolute;
+    inset: 106% -5% auto 0;
+    height: 0.16em;
+    border-radius: 100% 40% 80% 40%;
+    background: var(--red);
+  }
+  .channels {
+    display: flex;
+    margin-top: 22px;
+  }
+  p {
+    font-size: 16px;
+    line-height: 1.85;
+    margin-top: 14px;
+    text-wrap: pretty;
+  }
+  p:first-of-type {
+    font-weight: 700;
+    margin-top: 22px;
+  }
+  @media (min-width: 681px) and (max-width: 750px) {
+    .with-portrait {
+      padding-inline: 32px;
+      gap: 6%;
+    }
+  }
+  @media (max-width: 680px) {
+    .channels {
+      justify-content: center;
+      margin-top: 16px;
+    }
+    .profile {
+      grid-template-columns: 1fr;
+      gap: 26px;
+      padding: 44px 24px 30px;
+    }
+    .with-portrait::before {
+      inset: 0 0 auto;
+      height: 33%;
+      border-radius: 0 0 50% 42% / 0 0 29% 25%;
+    }
+    .print {
+      width: min(180px, 55%, 26dvh);
+      margin: auto;
+      padding: 5px;
+    }
+    #about-title {
+      justify-content: center;
+    }
+    p {
+      margin-top: 6px;
+      font-size: 15px;
+    }
+    p:first-of-type {
+      text-align: center;
+      margin-top: 15px;
+    }
+  }
+</style>

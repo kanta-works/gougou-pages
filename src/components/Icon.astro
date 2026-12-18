@@ -1,0 +1,39 @@
+---
+interface Props {
+  name: 'close' | 'arrow' | 'paw' | 'grid' | 'list';
+}
+const { name } = Astro.props;
+---
+
+<svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor">
+  {name === 'paw' && (
+    <g transform="rotate(-14 16 16)">
+      <ellipse cx="4.3" cy="12.5" rx="3.5" ry="4.3" />
+      <ellipse cx="11.6" cy="6.4" rx="4" ry="4.8" />
+      <ellipse cx="21.3" cy="6.5" rx="4" ry="4.8" />
+      <ellipse cx="28" cy="13.3" rx="3.4" ry="4.2" />
+      <path d="M5 22C7 19 9 19 10 16C12 12 19 11 22 16C24 20 29 21 27 27C25 33 19 29 16 29C12 29 7 32 5 28Q3 25 5 22Z" />
+    </g>
+  )}
+  {name === 'grid' &&
+    [2, 17.5].map((x) =>
+      [2, 17.5].map((y) => <rect x={x} y={y} width="12.5" height="12.5" rx="3" />),
+    )}
+  {name === 'list' &&
+    [6, 16, 26].map((y) => (
+      <g>
+        <circle cx="5" cy={y} r="3.3" />
+        <rect x="10.5" y={y - 3} width="20" height="6" rx="3" />
+      </g>
+    ))}
+  {(name === 'close' || name === 'arrow') && (
+    <path
+      d={name === 'arrow' ? 'M4 16H28M18 6L28 16L18 26' : 'M6 6L26 26M26 6L6 26'}
+      fill="none"
+      stroke="currentColor"
+      stroke-width="4.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  )}
+</svg>

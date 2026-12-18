@@ -1,0 +1,258 @@
+---
+import Icon from './Icon.astro';
+import { social } from '../data/site';
+---
+
+<form id="request" autocomplete="off" hidden>
+  <fieldset id="fields">
+    <legend class="sr">填寫委託</legend>
+    <label hidden aria-hidden="true">
+      網站
+      <input id="website" tabindex="-1" autocomplete="off" />
+    </label>
+    <div class="row">
+      <label>
+        暱稱
+        <input id="nickname" required maxlength="40" placeholder="怎麼稱呼你？" />
+      </label>
+      <label>
+        聯絡方式
+        <input id="contact" required maxlength="120" placeholder="電子郵件或社群帳號" />
+      </label>
+    </div>
+    <label>
+      委託需求
+      <textarea
+        id="details"
+        required
+        maxlength="1500"
+        rows="4"
+        placeholder="想請勾勾畫什麼？可以說說角色、動作或想要的氣氛。"
+      ></textarea>
+    </label>
+    <label>
+      參考圖（選填）
+      <small id="file-hint">一張 JPG、PNG 或 WebP，最大 5 MiB。</small>
+      <input
+        id="image"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        aria-describedby="file-hint"
+      />
+    </label>
+    <button id="remove" type="button" class="link" hidden>
+      移除參考圖
+    </button>
+    <div class="privacy">
+      <p id="purpose">
+        勾勾會將你的聯絡資料、委託內容及參考圖存放在私人 Google
+        試算表和雲端硬碟，僅供授權管理員在處理委託期間評估及聯繫。請勿附上敏感資料。如需刪除，請帶著收件編號
+        <a href={social.x} target="_blank" rel="noopener noreferrer">
+          私訊勾勾的 X
+        </a>
+        。
+      </p>
+      <label>
+        <input id="consent" type="checkbox" required aria-describedby="purpose" />
+        我同意上述資料用途
+      </label>
+    </div>
+  </fieldset>
+
+  <section id="review" hidden>
+    <h2 tabindex="-1">確認委託內容</h2>
+    <dl>
+      <dt>暱稱</dt>
+      <dd id="review-name"></dd>
+      <dt>聯絡方式</dt>
+      <dd id="review-contact"></dd>
+      <dt>委託需求</dt>
+      <dd id="review-details"></dd>
+      <dt>參考圖</dt>
+      <dd>
+        <span id="filename"></span>
+        <img id="preview" alt="參考圖預覽" hidden />
+      </dd>
+    </dl>
+    <p>送出後，勾勾會透過你填寫的聯絡方式與你討論。</p>
+  </section>
+
+  <p role="status" id="blocked"></p>
+  <p role="alert" id="problem"></p>
+  <div class="actions">
+    <button class="link" id="edit" type="button" hidden>
+      返回修改
+    </button>
+    <button id="submit" type="submit" disabled>
+      <span>確認內容</span> <Icon name="arrow" />
+    </button>
+  </div>
+</form>
+
+<section id="done" hidden>
+  <h2 tabindex="-1">已收到你的委託需求</h2>
+  <p>
+    收件編號 <strong id="receipt"></strong>
+  </p>
+  <p>請保留收件編號，等候勾勾聯絡。收到需求不代表已接案。</p>
+</section>
+<style>
+  form,
+  #done {
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  h2,
+  #submit {
+    font-family: var(--display);
+    font-weight: 900;
+  }
+  .privacy {
+    font-size: 14px;
+    line-height: 1.8;
+    color: #76432b;
+  }
+  .privacy a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .privacy label {
+    color: var(--ink);
+    display: flex;
+    gap: 10px;
+    font-size: 16px;
+    cursor: pointer;
+    align-items: center;
+    min-height: 44px;
+  }
+  #consent {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--ink);
+  }
+  .link {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    min-height: 44px;
+    font-weight: 700;
+  }
+  form {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 2px dashed #e6c49c;
+    text-align: left;
+  }
+  fieldset,
+  .row {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    margin: 0;
+  }
+  .row {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  label,
+  dt {
+    display: block;
+    min-width: 0;
+    font-weight: 700;
+  }
+  small {
+    color: #76432b;
+    font-size: 14px;
+    font-weight: 400;
+  }
+  input,
+  textarea {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    padding: 10px 12px;
+    background: white;
+    color: var(--ink);
+    border-radius: 12px;
+    border: 1px solid #b98260;
+    font:
+      400 16px/1.5 system-ui,
+      sans-serif;
+  }
+  textarea {
+    resize: vertical;
+  }
+  #image {
+    padding: 5px;
+  }
+  #image::file-selector-button {
+    cursor: pointer;
+    margin-right: 10px;
+    background: #f7e4c9;
+    color: var(--ink);
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font: inherit;
+  }
+  #remove {
+    justify-self: start;
+    margin-top: -14px;
+  }
+  .actions {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 22px;
+  }
+  #submit {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px clamp(14px, 4vw, 28px);
+    font-size: 17px;
+    border-radius: 32px;
+    color: var(--paper);
+    background: var(--ink);
+  }
+  #submit:enabled:hover {
+    background: #933718;
+  }
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.62;
+  }
+  dd {
+    overflow-wrap: anywhere;
+    margin: 2px 0 16px;
+    white-space: pre-wrap;
+  }
+  #preview {
+    height: 180px;
+    object-fit: contain;
+    margin-top: 6px;
+    border-radius: 10px;
+  }
+  #blocked,
+  #problem,
+  #receipt {
+    font-weight: 700;
+    color: #a33118;
+  }
+  #done p {
+    margin-top: 10px;
+  }
+  @media (max-width: 540px) {
+    .row {
+      grid-template-columns: 1fr;
+    }
+    small {
+      display: block;
+    }
+  }
+</style>

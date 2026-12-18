@@ -1,0 +1,361 @@
+---
+import BaseLayout from '../../src/layouts/BaseLayout.astro';
+import Icon from '../../src/components/Icon.astro';
+import { home } from '../../src/data/site';
+---
+
+<BaseLayout title="插畫委託試填" description="勾勾的插畫委託本機試填頁。" noindex>
+  <main id="main">
+    <article id="letter">
+      <header>
+        <svg
+          class="letter"
+          viewBox="0 0 252 180"
+          fill="none"
+          stroke="var(--ink)"
+          stroke-width="5"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+        >
+          <g transform="rotate(-7 126 90)">
+            <path
+              d="M48 77L116 25Q126 17 136 25L204 77V154Q204 163 195 163H57Q48 163 48 154Z"
+              fill="#ff8c4a"
+              stroke="#e9a024"
+              stroke-width="20"
+              transform="translate(3 4)"
+            />
+            <path
+              d="M48 77L116 25Q126 17 136 25L204 77V154Q204 163 195 163H57Q48 163 48 154Z"
+              fill="#ff8c4a"
+              stroke="var(--paper)"
+              stroke-width="18"
+            />
+            <path
+              d="M48 77L116 25Q126 17 136 25L204 77V154Q204 163 195 163H57Q48 163 48 154Z"
+              fill="#ea6b31"
+            />
+            <image href={home + 'favicon.svg'} width="126" height="102" x="63" y="12" />
+            <path d="M48 77L126 126L204 77V154Q204 163 195 163H57Q48 163 48 154Z" fill="#fff4cd" />
+            <path d="M51 160L111 115M201 160L141 115" />
+            <path
+              d="M126 138C120 134 100 121 107 110Q114 99 126 110Q138 99 145 110C152 121 132 134 126 138Z"
+              fill="var(--red)"
+              stroke-width="4"
+            />
+          </g>
+          <path
+            d="M19 55L32 64M35 37L44 53M209 29L200 45M229 45L213 55"
+            stroke="var(--red)"
+            stroke-width="7"
+          />
+          <path
+            d="M20 104Q23 122 38 122Q23 125 20 140Q18 124 3 122Q18 119 20 104ZM230 80Q233 100 249 101Q233 104 230 121Q228 104 211 101Q227 98 230 80Z"
+            fill="var(--paper)"
+            stroke="none"
+          />
+        </svg>
+        <div>
+          <h1>插畫委託</h1>
+          <span id="status" role="status">
+            正在確認收件狀態
+          </span>
+        </div>
+      </header>
+
+      <div id="intro">
+        <noscript>請開啟 JavaScript 才能試填。</noscript>
+        <p id="notice" role="status"></p>
+        <a href={home + 'admin/'} target="_blank" rel="noopener" id="admin" hidden>
+          另開管理頁 <Icon name="arrow" />
+        </a>
+      </div>
+
+      <form id="request" autocomplete="off" hidden>
+        <fieldset id="fields">
+          <legend class="sr">填寫委託</legend>
+          <div class="row">
+            <label>
+              暱稱
+              <input id="nickname" required maxlength="40" placeholder="怎麼稱呼你？" />
+            </label>
+            <label>
+              聯絡方式
+              <input id="contact" required maxlength="120" placeholder="電子郵件或社群帳號" />
+            </label>
+          </div>
+          <label>
+            委託需求
+            <textarea
+              id="details"
+              required
+              maxlength="1500"
+              rows="4"
+              placeholder="想請勾勾畫什麼？可以說說角色、動作或想要的氣氛。"
+            ></textarea>
+          </label>
+          <label>
+            參考圖（選填）
+            <small id="file-hint">一張 JPG、PNG 或 WebP，最大 5 MiB。</small>
+            <input
+              id="image"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              aria-describedby="file-hint"
+            />
+          </label>
+          <button id="remove" type="button" class="link" hidden>
+            移除參考圖
+          </button>
+        </fieldset>
+
+        <section id="review" hidden>
+          <h2 tabindex="-1">確認委託內容</h2>
+          <dl>
+            <dt>暱稱</dt>
+            <dd id="review-name"></dd>
+            <dt>聯絡方式</dt>
+            <dd id="review-contact"></dd>
+            <dt>委託需求</dt>
+            <dd id="review-details"></dd>
+            <dt>參考圖</dt>
+            <dd>
+              <span id="filename"></span>
+              <img id="preview" alt="參考圖預覽" hidden />
+            </dd>
+          </dl>
+          <p>送出後會在本機管理頁收到這份委託，勾勾不會收到通知。</p>
+        </section>
+
+        <p role="alert" id="problem"></p>
+        <div class="actions">
+          <button class="link" id="sample" type="button">
+            填入範例
+          </button>
+          <button class="link" id="edit" type="button" hidden>
+            返回修改
+          </button>
+          <button id="submit" type="submit" disabled>
+            <span>確認內容</span> <Icon name="arrow" />
+          </button>
+        </div>
+      </form>
+
+      <section id="done" hidden>
+        <h2 tabindex="-1">試填完成</h2>
+        <p>
+          收件編號 <strong id="receipt"></strong>
+        </p>
+        <p>這是本機模擬收件，取得編號不代表勾勾已接案。</p>
+      </section>
+    </article>
+  </main>
+</BaseLayout>
+
+<script>
+  import '../commission';
+</script>
+
+<style>
+  main {
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    padding: 24px 12px;
+    background:
+      radial-gradient(ellipse, var(--sun) 38%, transparent 95%),
+      radial-gradient(#ffa71e 2px, transparent 2.5px) center / 16px 16px,
+      var(--sun);
+  }
+  article {
+    width: min(100%, 680px);
+    min-width: 0;
+    padding: clamp(20px, 4vw, 36px);
+    border-radius: 28px;
+    text-align: center;
+    background: var(--paper);
+    box-shadow: 0 10px 0 rgb(137 56 10 / 18%);
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    line-height: 1.25;
+  }
+  .letter {
+    width: min(52%, 220px);
+    height: auto;
+    overflow: visible;
+  }
+  .writing header {
+    flex-direction: row;
+    justify-content: center;
+    gap: clamp(8px, 3vw, 24px);
+  }
+  .writing .letter {
+    width: min(35%, 137px);
+  }
+  h1,
+  h2,
+  #submit {
+    font-family: var(--display);
+    font-weight: 900;
+  }
+  h1 {
+    font-size: clamp(26px, 6vw, 38px);
+  }
+  #status {
+    display: inline-block;
+    margin-top: 8px;
+    border-radius: 24px;
+    background: #f7e4c9;
+    padding: 5px 13px;
+    font-size: 14px;
+    font-weight: 700;
+    transform: rotate(3deg);
+  }
+  #status.open {
+    background: var(--sun);
+  }
+  #intro,
+  #done {
+    text-wrap: balance;
+  }
+  #intro,
+  #done,
+  #problem:not(:empty) {
+    margin-top: 20px;
+  }
+  #admin,
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    font-weight: 700;
+  }
+  #admin :global(svg) {
+    transform: rotate(-45deg);
+    margin-left: 6px;
+  }
+  form {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 2px dashed #e6c49c;
+    text-align: left;
+  }
+  fieldset,
+  .row {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    margin: 0;
+  }
+  .row {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  label,
+  dt {
+    display: block;
+    min-width: 0;
+    font-weight: 700;
+  }
+  small {
+    color: #76432b;
+    font-size: 14px;
+    font-weight: 400;
+  }
+  input,
+  textarea {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    padding: 10px 12px;
+    background: white;
+    color: var(--ink);
+    border-radius: 12px;
+    border: 1px solid #b98260;
+    font:
+      400 16px/1.5 system-ui,
+      sans-serif;
+  }
+  textarea {
+    resize: vertical;
+  }
+  #image {
+    padding: 5px;
+  }
+  #image::file-selector-button {
+    cursor: pointer;
+    margin-right: 10px;
+    background: #f7e4c9;
+    color: var(--ink);
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font: inherit;
+  }
+  #remove {
+    justify-self: start;
+    margin-top: -14px;
+  }
+  .actions {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 22px;
+  }
+  #submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px clamp(14px, 4vw, 28px);
+    font-size: 17px;
+    border-radius: 32px;
+    color: var(--paper);
+    background: var(--ink);
+  }
+  #submit:enabled:hover {
+    background: #933718;
+  }
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.62;
+  }
+  dd {
+    overflow-wrap: anywhere;
+    margin: 2px 0 16px;
+    white-space: pre-wrap;
+  }
+  #preview {
+    height: 180px;
+    object-fit: contain;
+    margin-top: 6px;
+    border-radius: 10px;
+  }
+  #problem,
+  #receipt {
+    font-weight: 700;
+    color: #a33118;
+  }
+  #done p {
+    margin-top: 10px;
+  }
+  @media (max-width: 540px) {
+    .row {
+      grid-template-columns: 1fr;
+    }
+    small {
+      display: block;
+    }
+  }
+</style>

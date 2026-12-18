@@ -1,0 +1,154 @@
+name: 驗證及發布勾勾作品網站
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_job:
+        description: 'Apps Script 核准的工作編號。一般部署留空。'
+        type: string
+        required: false
+      expected_sha:
+        description: '核准時的 main 版本。一般部署留空。'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+# 已核准的工作不可被下一次推送取消。部署前仍須確認 main 未前進。
+concurrency:
+  group: pages-${{ github.ref }}
+  queue: max
+
+env:
+  SITE_URL: ${{ vars.SITE_URL }}
+  PUBLIC_GAS_URL: ${{ vars.PUBLIC_GAS_URL }}
+  PUBLIC_LOGIN_GAS_URL: ${{ vars.PUBLIC_LOGIN_GAS_URL }}
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_dispatch' || inputs.release_job == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:prototype
+      - run: npm run check
+      - run: npm run build
+      - run: npm run test:site
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.SITE_URL != ''
+        with:
+          path: dist
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_job != '' && vars.SITE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      head: ${{ steps.save.outputs.head }}
+      saved: ${{ steps.save.outputs.saved }}
+    env:
+      RELEASE_JOB: ${{ inputs.release_job }}
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:prototype
+      - name: 取得一筆已核准的作品變更
+        id: change
+        run: node scripts/release.mjs prepare
+        env:
+          RELEASE_SECRET: ${{ secrets.RELEASE_SECRET }}
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: npm run check
+      - run: npm run build
+      - run: npm run test:site
+      - name: 核對並保存展示檔
+        id: save
+        run: node scripts/release.mjs save
+        env:
+          RELEASE_SECRET: ${{ secrets.RELEASE_SECRET }}
+          GITHUB_TOKEN: ${{ github.token }}
+          WORK_ID: ${{ steps.change.outputs.id }}
+          WORK_FINGERPRINT: ${{ steps.change.outputs.fingerprint }}
+          PREVIOUS_SHA: ${{ steps.change.outputs.savedSha }}
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: dist
+
+  deploy:
+    needs: [build, release]
+    if: >-
+      !cancelled() && github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main' && vars.SITE_URL != '' &&
+      (needs.build.result == 'success' || needs.release.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: 檢查網站版本仍為 main 最新提交
+        run: node scripts/release.mjs current
+        env:
+          RELEASE_SHA: ${{ needs.release.outputs.head }}
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: 部署 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+
+  report:
+    needs: [release, deploy]
+    if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_job != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: 核對公開站點並回報發布結果
+        run: node scripts/release.mjs finish
+        env:
+          RELEASE_JOB: ${{ inputs.release_job }}
+          RELEASE_RESULT: ${{ needs.release.result }}
+          PAGES_RESULT: ${{ needs.deploy.result }}
+          RELEASE_SHA: ${{ needs.release.outputs.head }}
+          SAVED_SHA: ${{ needs.release.outputs.saved }}
+          RELEASE_SECRET: ${{ secrets.RELEASE_SECRET }}
+          GITHUB_TOKEN: ${{ github.token }}

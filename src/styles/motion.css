@@ -1,0 +1,343 @@
+/* Keep a fully composed static cover until motion is explicitly enabled.
+   Separate the sticker's entrance (transform) from its resting sway (translate/rotate). */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion='on'] {
+    --bounce: cubic-bezier(0.18, 0.85, 0.25, 1.35);
+
+    .word {
+      transform-origin: 47% 62%;
+      animation: ink-stamp 0.66s ease-out;
+    }
+    .subtitle {
+      animation: title-in 0.44s 0.18s var(--bounce) backwards;
+    }
+    .subtitle svg {
+      animation: draw-line 0.48s 0.48s ease-out backwards;
+    }
+    .cutout {
+      transform-origin: 53% 60%;
+      animation:
+        leap 0.82s 0.08s ease-out backwards,
+        drift 4.4s 0.9s ease-in-out infinite;
+    }
+    .twinkle {
+      animation: glint 3.8s ease-in-out infinite;
+    }
+    .twinkle.right {
+      animation-delay: -2.1s;
+    }
+    .heart {
+      transform-origin: 50% 70%;
+      animation: heartbeat 3.8s 0.97s ease-in-out infinite;
+    }
+    .rays {
+      transform-origin: 0 100%;
+      animation: hello 3.8s 0.5s ease-out infinite;
+    }
+    .cover[data-resting] *,
+    &:has(dialog[open]) .cover * {
+      animation-play-state: paused !important;
+    }
+
+    #top .brand:is(:hover, :focus-visible) img {
+      animation: perk 0.55s ease-in-out;
+    }
+    #top nav a::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 0.15em;
+      height: 0.17em;
+      border-radius: 75%;
+      background: var(--red);
+      transform-origin: left center;
+      transform: rotate(-4deg) scaleX(0);
+      transition: transform 0.23s var(--bounce);
+    }
+    #top nav a:is(:hover, :focus-visible)::after {
+      transform: rotate(-4deg) scaleX(1);
+    }
+    #motion-toggle::before,
+    .views button svg,
+    .close svg,
+    [data-step] svg,
+    #gallery .open {
+      transition:
+        scale 0.22s var(--bounce),
+        rotate 0.22s ease-out,
+        translate 0.22s ease-out;
+    }
+    #motion-toggle:active::before,
+    .views button:active svg {
+      scale: 0.9;
+    }
+    .views button[aria-pressed='true'] svg {
+      animation: stamp 0.37s ease-out;
+    }
+    #gallery .preview {
+      transition:
+        rotate 0.28s ease,
+        translate 0.3s ease-out,
+        box-shadow 0.28s ease;
+    }
+    #gallery .preview img {
+      transition: transform 0.38s ease-out;
+    }
+    #gallery a:active .preview img {
+      transform: scale(0.98);
+    }
+    :is(#about, #commission)[open] {
+      animation: profile-in 0.32s var(--bounce);
+    }
+    :is(#about, #commission)[open]::backdrop {
+      animation: dim 0.21s ease-out;
+    }
+    #about[open] .print,
+    #commission[open] .letter {
+      transform-origin: center 8%;
+      animation: taped 0.74s 0.12s ease-in-out;
+    }
+    #viewer[open] .lightbox {
+      animation: dim 0.16s ease-out;
+    }
+
+    @media (hover: hover) {
+      #cover-art:is(:hover, :focus-visible) ~ .heart {
+        animation: pop-heart 0.65s ease-out;
+      }
+      #cover-art:is(:hover, :focus-visible) ~ .rays {
+        animation: pop-rays 0.58s ease-out;
+      }
+      #gallery a:is(:hover, :focus-visible) .preview {
+        translate: 0 -4px;
+        rotate: -1.25deg;
+        box-shadow: 0 6px 0 #ffc62b;
+      }
+      #gallery a:nth-child(even):is(:hover, :focus-visible) .preview {
+        rotate: 1.25deg;
+      }
+      #gallery a:is(:hover, :focus-visible) .preview img {
+        transform: scale(1.045);
+      }
+      #gallery a:hover .open {
+        translate: 3px -3px;
+      }
+      .views button:hover svg {
+        scale: 1.1;
+      }
+      .close:hover svg {
+        rotate: 12deg;
+        scale: 1.1;
+      }
+      [data-step='-1']:hover svg {
+        translate: -3px 0;
+      }
+      [data-step='1']:hover svg {
+        translate: 3px 0;
+      }
+    }
+  }
+}
+@keyframes ink-stamp {
+  0% {
+    transform: translateY(0) rotate(-3deg) scale(1.055);
+    opacity: 0.6;
+  }
+  44% {
+    transform: translateY(1.2%) rotate(1.6deg) scale(0.955);
+  }
+  70% {
+    transform: rotate(-0.8deg) scale(1.014);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes title-in {
+  from {
+    opacity: 0.4;
+    translate: -5% 6%;
+    rotate: 3deg;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+    rotate: 0deg;
+  }
+}
+@keyframes draw-line {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes leap {
+  0% {
+    transform: translate(-2%, 6%) rotate(-6deg) scale(0.85);
+  }
+  46% {
+    transform: translate(0, -0.6%) rotate(2deg) scale(1.018);
+  }
+  72% {
+    transform: translate(0, 0.8%) rotate(-0.6deg) scale(0.99);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes drift {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  33% {
+    translate: 0.2% 0.94%;
+    rotate: 1.15deg;
+  }
+  72% {
+    translate: -0.35% -0.78%;
+    rotate: -0.68deg;
+  }
+}
+@keyframes glint {
+  0%,
+  55%,
+  100% {
+    scale: 1;
+    rotate: 0deg;
+  }
+  67% {
+    scale: 0.49;
+    rotate: -16deg;
+  }
+  78% {
+    scale: 1.15;
+    rotate: 7deg;
+  }
+  89% {
+    scale: 0.95;
+    rotate: -2deg;
+  }
+}
+@keyframes heartbeat {
+  0%,
+  20%,
+  100% {
+    scale: 1;
+    rotate: 0deg;
+  }
+  5% {
+    scale: 1.15;
+    rotate: -5deg;
+  }
+  10% {
+    scale: 0.96;
+    rotate: 1deg;
+  }
+  14% {
+    scale: 1.08;
+    rotate: -3deg;
+  }
+}
+@keyframes hello {
+  0%,
+  14%,
+  100% {
+    scale: 1;
+  }
+  4% {
+    scale: 0.73;
+  }
+  8% {
+    scale: 1.07;
+  }
+}
+@keyframes pop-heart {
+  0%,
+  100% {
+    translate: 0;
+    scale: 1;
+    rotate: 0deg;
+  }
+  40% {
+    translate: -5% -12%;
+    scale: 1.16;
+    rotate: -10deg;
+  }
+  64% {
+    scale: 0.95;
+  }
+}
+@keyframes pop-rays {
+  0%,
+  100% {
+    scale: 1;
+    rotate: 0deg;
+  }
+  20% {
+    scale: 0.7;
+    rotate: -9deg;
+  }
+  54% {
+    scale: 1.14;
+    rotate: 3deg;
+  }
+}
+@keyframes perk {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  32% {
+    rotate: -14deg;
+  }
+  68% {
+    rotate: 8deg;
+  }
+}
+@keyframes stamp {
+  0% {
+    transform: scale(0.86) rotate(-8deg);
+  }
+  58% {
+    transform: scale(1.1) rotate(3deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes profile-in {
+  from {
+    opacity: 0.25;
+    transform: translateY(14px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes taped {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  26% {
+    rotate: 5deg;
+  }
+  54% {
+    rotate: -2.6deg;
+  }
+  79% {
+    rotate: 0.8deg;
+  }
+}
+@keyframes dim {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

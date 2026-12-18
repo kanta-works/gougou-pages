@@ -1,0 +1,248 @@
+---
+import Icon from './Icon.astro';
+import SocialLinks from './SocialLinks.astro';
+import RequestForm from './RequestForm.astro';
+import { configured, loginOnly } from '../services/api';
+import { home, social, commissionUrl } from '../data/site';
+import commission from '../data/commission.json';
+
+interface Props {
+  standalone?: boolean;
+}
+const Heading = Astro.props.standalone ? 'h1' : 'h2';
+const { requestUrl, closedMessage, openMessage } = commission;
+const open = !configured && !loginOnly && commission.open;
+if (typeof open !== 'boolean') throw new Error('委託開關 open 需要填入 true 或 false。');
+const form = requestUrl.trim();
+if (open && form && new URL(form).protocol !== 'https:')
+  throw new Error('請使用 HTTPS 委託表單網址。');
+---
+
+<article class="notice" data-open={String(open)} data-remote={configured ? 'true' : undefined}>
+  <a class="close" href={home} aria-label="關閉委託資訊">
+    <Icon name="close" />
+  </a>
+  <div class="banner" aria-hidden="true">
+    <svg
+      class="letter"
+      viewBox="0 0 252 180"
+      fill="none"
+      stroke="var(--ink)"
+      stroke-width="5"
+      stroke-linejoin="round"
+      stroke-linecap="round"
+    >
+      <g transform="rotate(-7 126 90)">
+        <path
+          d="M48 77L116 25Q126 17 136 25L204 77V154Q204 163 195 163H57Q48 163 48 154Z"
+          fill="#ff8c4a"
+          stroke="#e9a024"
+          stroke-width="20"
+          transform="translate(3 4)"
+        />
+        <path
+          d="M48 77L116 25Q126 17 136 25L204 77V154Q204 163 195 163H57Q48 163 48 154Z"
+          fill="#ff8c4a"
+          stroke="var(--paper)"
+          stroke-width="18"
+        />
+        <path
+          d="M48 77L116 25Q126 17 136 25L204 77V154Q204 163 195 163H57Q48 163 48 154Z"
+          fill="#ea6b31"
+        />
+        <image href={home + 'favicon.svg'} width="126" height="102" x="63" y="12" />
+        <path d="M48 77L126 126L204 77V154Q204 163 195 163H57Q48 163 48 154Z" fill="#fff4cd" />
+        <path d="M51 160L111 115M201 160L141 115" />
+        <path
+          d="M126 138C120 134 100 121 107 110Q114 99 126 110Q138 99 145 110C152 121 132 134 126 138Z"
+          fill="var(--red)"
+          stroke-width="4"
+        />
+      </g>
+      <path
+        d="M19 55L32 64M35 37L44 53M209 29L200 45M229 45L213 55"
+        stroke="var(--red)"
+        stroke-width="7"
+      />
+      <path
+        d="M20 104Q23 122 38 122Q23 125 20 140Q18 124 3 122Q18 119 20 104ZM230 80Q233 100 249 101Q233 104 230 121Q228 104 211 101Q227 98 230 80Z"
+        fill="var(--paper)"
+        stroke="none"
+      />
+    </svg>
+  </div>
+  <div class="body">
+    <div class="headline">
+      <Heading id="commission-title">插畫委託</Heading>
+      <span class="label" role="status">
+        {configured ? '尚未確認' : open ? '開放委託' : '暫停接單'}
+      </span>
+    </div>
+    {configured ? (
+      <>
+        <p id="commission-note" data-closed={closedMessage} data-opened={openMessage}>
+          請啟用 JavaScript 以確認目前的收件狀態。
+        </p>
+        <button id="recheck" type="button" hidden>
+          重新確認
+        </button>
+        <div id="commission-social">
+          <SocialLinks />
+        </div>
+        {Astro.props.standalone ? (
+          <RequestForm />
+        ) : (
+          <a class="apply" data-request-link href={commissionUrl} hidden>
+            填寫委託表單 <Icon name="arrow" />
+          </a>
+        )}
+      </>
+    ) : open ? (
+      <>
+        <p>{openMessage}</p>
+        <a
+          class="apply"
+          data-apply
+          href={form || social.x}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {form ? '填寫委託表單' : '到 X 詢問委託'} <Icon name="arrow" />
+          <span class="sr">（另開分頁）</span>
+        </a>
+      </>
+    ) : (
+      <>
+        <p>{closedMessage}</p>
+        <SocialLinks />
+      </>
+    )}
+  </div>
+</article>
+
+<script>
+  import { configured } from '../services/api';
+  if (configured) void import('../scripts/commission');
+</script>
+
+<style>
+  #recheck {
+    min-height: 44px;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    margin: -8px 0 12px;
+  }
+  .notice:has(#request:not([hidden])) .letter {
+    width: clamp(115px, 24%, 158px);
+  }
+  .notice:has(#done:not([hidden])) #commission-note,
+  .notice:has(#done:not([hidden])) .label {
+    display: none;
+  }
+
+  .notice {
+    overflow: hidden;
+    position: relative;
+    color: var(--ink);
+    background: var(--paper);
+    text-align: center;
+  }
+  .close {
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .close:hover {
+    color: var(--sun);
+  }
+  .banner {
+    display: grid;
+    justify-items: center;
+    isolation: isolate;
+    position: relative;
+    padding-top: 20px;
+  }
+  .banner::before {
+    position: absolute;
+    z-index: -1;
+    content: '';
+    inset: 0 -12% 19%;
+    border-radius: 0 0 50% 50% / 0 0 29% 29%;
+    background:
+      radial-gradient(ellipse closest-side, var(--sun) 38%, transparent 105%),
+      radial-gradient(#ffa71e 2px, transparent 2.5px) 0 0/15px 15px,
+      var(--sun);
+  }
+  .letter {
+    width: clamp(166px, 43%, 230px);
+    height: auto;
+    overflow: visible;
+  }
+  .body {
+    padding: 18px clamp(18px, 6vw, 48px) 36px;
+  }
+  .headline,
+  .apply {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.8rem;
+    font-family: var(--display);
+    font-weight: 900;
+  }
+  #commission-title {
+    font-size: clamp(26px, 6.8vw, 38px);
+    font-weight: 900;
+    line-height: 1.25;
+  }
+  .label {
+    border-radius: 20px;
+    background: #f7e4c9;
+    color: #74391e;
+    padding: 0.36em 0.76em;
+    font-size: clamp(13px, 3.15vw, 15px);
+    white-space: nowrap;
+    transform: rotate(4deg);
+  }
+  [data-open='true'] .label {
+    background: var(--sun);
+    color: var(--ink);
+  }
+  p {
+    font-size: clamp(15px, 3.8vw, 17px);
+    line-height: 1.85;
+    max-width: 21em;
+    margin: 16px auto 23px;
+    white-space: pre-line;
+    text-wrap: balance;
+  }
+  .apply {
+    min-height: 48px;
+    margin-inline: auto;
+    width: fit-content;
+    padding: 0.7em 1.4em;
+    border-radius: 40px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 18px;
+  }
+  .apply :global(svg) {
+    transform: rotate(-40deg);
+  }
+  .apply:hover {
+    background: #933718;
+  }
+  @media (max-width: 420px) {
+    .close {
+      width: 42px;
+      height: 42px;
+    }
+    .body {
+      padding: 14px 16px 26px;
+    }
+    .headline {
+      gap: 8px;
+    }
+  }
+</style>

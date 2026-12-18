@@ -1,0 +1,205 @@
+---
+import { social } from '../data/site';
+
+interface Props {
+  header?: boolean;
+}
+const { header = false } = Astro.props;
+---
+
+<div class:list={['social', { compact: header }]} role="group" aria-label="勾勾的社群連結">
+  <a
+    class="network"
+    href={social.facebook}
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="Facebook（另開分頁）"
+    title="Facebook"
+  >
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M24 12a12 12 0 1 0-13.88 11.85v-8.38H7.08V12h3.04V9.36c0-3.01 1.8-4.67 4.54-4.67 1.32 0 2.7.23 2.7.23v2.95h-1.52c-1.49 0-1.96.92-1.96 1.87V12h3.33l-.53 3.47h-2.8v8.38A12 12 0 0 0 24 12Z" />
+    </svg>
+  </a>
+  <a
+    class="network"
+    href={social.x}
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="X（Twitter，另開分頁）"
+    title="X / Twitter"
+  >
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path
+        fill-rule="evenodd"
+        d="M1 2h6.8l5.56 7.39L19.8 2h2.5l-7.75 8.9L23 22h-6.77l-6-7.87L3.4 22H.84l8.2-9.39Zm3.62 1.8L17.1 20.2h2.28L6.93 3.8Z"
+      />
+    </svg>
+  </a>
+  <a
+    class="stream"
+    data-twitch
+    data-state="unknown"
+    href={social.twitch}
+    target="_blank"
+    rel="noopener noreferrer"
+    title="前往 Twitch 頻道"
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path
+        fill-rule="evenodd"
+        d="M5 1h18v13l-5 5h-5l-4 4H6v-4H1V5Zm1.5 1.8v12.7h4v3l3-3h4l3.7-3.6V2.8ZM11 6h2v5.3h-2Zm5.3 0h2v5.3h-2Z"
+      />
+    </svg>
+    <span class="twitch-name" lang="en">
+      Twitch
+    </span>
+    <span class="status" aria-live="polite" aria-atomic="true">
+      看頻道
+    </span>
+    <span class="sr">（另開分頁）</span>
+  </a>
+</div>
+
+<script>
+  import { enableStreamStatus } from '../scripts/twitch';
+  enableStreamStatus();
+</script>
+
+<style>
+  .social,
+  a,
+  .status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .social {
+    gap: 3px;
+    font: 900 15px/1.2 var(--display);
+  }
+  .compact {
+    font-size: clamp(15px, 1.18vw, 19px);
+  }
+  a {
+    border-radius: 30px;
+    min-height: 44px;
+  }
+  .network {
+    width: 44px;
+    font-size: 1.55em;
+  }
+  .network:hover {
+    color: #b73a18;
+  }
+  .stream {
+    margin-left: 0.42em;
+    gap: 0.42em;
+    color: var(--paper);
+    background: var(--ink);
+    padding: 0.6em 0.94em;
+    white-space: nowrap;
+  }
+  .stream svg {
+    width: 1.36em;
+    height: 1.36em;
+  }
+  .twitch-name {
+    font:
+      850 1.06em/1 system-ui,
+      sans-serif;
+    letter-spacing: -0.035em;
+  }
+  .status {
+    gap: 0.38em;
+  }
+  .status::before {
+    content: '';
+    width: 0.44em;
+    height: 0.44em;
+    border-radius: 50%;
+    background: #d2bfae;
+  }
+  [data-state='unknown'] .status::before {
+    background: transparent;
+    border: 1px solid currentColor;
+  }
+  [data-state='live'] {
+    background: #bd311f;
+  }
+  [data-state='live'] .status::before {
+    background: var(--sun);
+    box-shadow: 0 0 0 3px #ffdf653b;
+  }
+  .stream:hover {
+    background: #813815;
+  }
+  .stream[data-state='live']:hover {
+    background: #962419;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html:not([data-motion='off'])) .network svg {
+      transition: transform 0.25s cubic-bezier(0.2, 0.85, 0.3, 1.6);
+    }
+    :global(html:not([data-motion='off'])) .network:is(:hover, :focus-visible) svg {
+      transform: translateY(-2px) rotate(-6deg);
+    }
+  }
+  @media (max-width: 980px) {
+    .compact {
+      gap: 0;
+    }
+    .compact .stream {
+      margin-left: 0.2em;
+    }
+  }
+  @media (max-width: 850px) {
+    .compact .network {
+      display: none;
+    }
+    .compact .stream {
+      margin-left: 0;
+    }
+  }
+  @media (max-width: 680px) {
+    .compact .twitch-name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+      overflow: hidden;
+    }
+    .compact {
+      font-size: clamp(12px, 3.4vw, 15px);
+    }
+    .compact .stream {
+      padding: 0.5em 0.82em;
+      min-height: 39px;
+    }
+  }
+  @media (max-width: 410px) {
+    .social:not(.compact) {
+      font-size: 14px;
+      gap: 0;
+    }
+    .social:not(.compact) .stream {
+      margin-left: 0;
+      padding-inline: 0.72em;
+    }
+    .compact .stream {
+      padding-inline: 0.68em;
+    }
+  }
+  @media (max-width: 365px) {
+    .compact .status::before {
+      display: none;
+    }
+    .social:not(.compact) .twitch-name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+      overflow: hidden;
+    }
+  }
+</style>

@@ -1,0 +1,222 @@
+import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
+import path from 'node:path';
+
+const root = path.resolve(process.argv[2] ?? 'dist');
+const files = new Set(await readdir(root, { recursive: true }));
+const html = new Map();
+for (const file of files) {
+  assert(
+    !/^(?:\.local|artifacts|concept|backend|prototype|build|tests)\/|\.(?:jpe?g|psd|zip|gs|pem)$/i.test(
+      file,
+    ),
+    'Unexpected artwork source or local file: ' + file,
+  );
+  if (file.endsWith('.html')) html.set(file, await readFile(path.join(root, file), 'utf8'));
+}
+const index = html.get('index.html');
+assert(index && html.has('about/index.html') && html.has('404.html'), 'Missing a required page.');
+const commission = html.get('commission/index.html');
+assert(commission, 'Missing standalone commission page.');
+const admin = html.get('admin/index.html');
+assert(admin?.includes('id="login"') && admin.includes('id="desk" hidden'));
+assert(!admin.includes('rel="canonical"') && admin.includes('name="robots" content="noindex'));
+const remote = index.includes('data-remote="true"');
+const loginOnly = admin.includes('data-login-only="true"');
+const fullService = process.env.PUBLIC_GAS_URL?.trim();
+const loginService = process.env.PUBLIC_LOGIN_GAS_URL?.trim();
+if (fullService || loginService) {
+  assert(admin.includes('限已授權的管理員。'), '請檢查本站登入服務的 /exec 網址。');
+  assert.equal(remote, Boolean(fullService), '委託模式與服務設定不符。');
+  assert.equal(loginOnly, !fullService, '工作桌模式與服務設定不符。');
+}
+if (loginOnly) {
+  assert(!remote && admin.includes('已登入') && admin.includes('作品管理與委託功能尚未開放。'));
+  assert(admin.includes('id="logout"') && /id="reload"[^>]* hidden/.test(admin));
+  assert(/class="tabs" hidden/.test(admin) && /id="portfolio"[^>]* hidden/.test(admin));
+  for (const page of [index, commission]) {
+    assert(!/data-remote=|data-request-link|id="request"/.test(page), '純登入站不可載入委託表單。');
+  }
+}
+for (const file of files) {
+  if (!/\.(?:html|js|json|txt)$/.test(file)) continue;
+  const data = await readFile(path.join(root, file), 'utf8');
+  assert(
+    !/gougou-preview-|模擬 Telegram 登入|wheat@example\.com|TELEGRAM_CLIENT_SECRET|ADMIN_TELEGRAM_IDS|SESSION_SECRET|RELEASE_SECRET|PROJECT_FOLDER_ID|ROOT_FOLDER_ID|REQUESTS_FOLDER_ID|WORKS_FOLDER_ID|DATABASE_ID|BEGIN (?:RSA )?PRIVATE KEY/.test(
+      data,
+    ),
+    'Private or prototype content in ' + file,
+  );
+}
+const settings = JSON.parse(
+  await readFile(new URL('../src/data/commission.json', import.meta.url), 'utf8'),
+);
+const staticOpen = !loginOnly && settings.open;
+for (const page of [index, commission]) {
+  if (remote) {
+    assert(page.includes('data-remote="true"') && page.includes('data-open="false"'));
+    assert(!page.includes('data-apply') && page.includes('尚未確認'));
+    assert(
+      page === index
+        ? /data-request-link [^>]*hidden/.test(page)
+        : /<form id="request" [^>]*hidden/.test(page),
+    );
+    continue;
+  }
+  assert(page.includes('data-open="' + staticOpen + '"'), 'Commission switch mismatch.');
+  assert.equal(page.includes('data-apply'), staticOpen, 'Commission action mismatch.');
+  assert(page.includes(staticOpen ? '開放委託' : '暫停接單'));
+  if (staticOpen) {
+    const action = page.match(/<a [^>]*data-apply[^>]+>/)?.[0];
+    const href = action?.match(/href="([^"]+)"/)?.[1].replaceAll('&amp;', '&');
+    assert.equal(href, settings.requestUrl.trim() || 'https://x.com/Goukogouko');
+  }
+}
+for (const page of [index, html.get('about/index.html')]) {
+  for (const domain of ['www.twitch.tv', 'www.facebook.com', 'x.com']) {
+    const link = [...page.matchAll(/<a [^>]+>/g)]
+      .map(([tag]) => tag)
+      .find((tag) => tag.includes('href="https://' + domain + '/'));
+    assert(link?.includes('rel="noopener noreferrer"'), 'Missing social link for ' + domain);
+  }
+  assert(
+    page.includes('data-twitch data-state="unknown"'),
+    'A static page cannot assume a live status.',
+  );
+}
+const published = index.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
+const base = new URL(published ?? 'https://local.invalid/');
+const configured = process.env.SITE_URL?.trim();
+if (configured)
+  assert.equal(published, configured.replace(/\/?$/, '/'), 'Incorrect deployment URL.');
+const robots = await readFile(path.join(root, 'robots.txt'), 'utf8');
+if (published) {
+  const sitemap = new URL('sitemap-index.xml', base).href;
+  assert(robots.includes('Sitemap: ' + sitemap) && files.has('sitemap-index.xml'));
+  const xml = await readFile(path.join(root, 'sitemap-0.xml'), 'utf8');
+  for (const file of html.keys()) {
+    const page = new URL(file.replace(/index\.html$/, ''), base);
+    assert.equal(
+      xml.includes('<loc>' + page.href + '</loc>'),
+      !['404.html', 'admin/index.html'].includes(file),
+      'Incorrect sitemap entry: ' + file,
+    );
+  }
+} else {
+  assert(robots.includes('Disallow: /'));
+}
+
+function verifyReference(value, from) {
+  if (/^(data:|mailto:|tel:)/.test(value)) return;
+  const url = new URL(value.replaceAll('&amp;', '&'), from);
+  if (url.origin !== base.origin) return;
+  assert(url.pathname.startsWith(base.pathname), 'Link leaves the deployment base: ' + value);
+  const relative = decodeURIComponent(url.pathname.slice(base.pathname.length));
+  const file = url.pathname.endsWith('/') ? relative + 'index.html' : relative;
+  assert(files.has(file), 'Missing local reference ' + value + ' from ' + from.pathname);
+  if (url.hash && html.has(file)) {
+    const id = decodeURIComponent(url.hash.slice(1));
+    assert(html.get(file).includes('id="' + id + '"'), 'Missing anchor ' + value);
+  }
+}
+
+for (const [file, page] of html) {
+  const from = new URL(file.replace(/index\.html$/, ''), base);
+  assert.equal(page.match(/<h1[ >]/g)?.length, 1, 'Expected a single h1 in ' + file);
+  assert(page.includes('lang="zh-Hant-TW"') && /<title>[^<]+<\/title>/.test(page));
+  assert(/<meta name="description" content="[^"]+"/.test(page));
+  assert(
+    !/drive\.google\.com|googleusercontent\.com|file:\/\/|\/Users\//.test(page),
+    'Leaked source path or URL: ' + file,
+  );
+  if (published && !['404.html', 'admin/index.html'].includes(file)) {
+    assert(
+      page.includes('rel="canonical" href="' + from.href + '"'),
+      'Incorrect canonical: ' + file,
+    );
+    assert(page.includes('property="og:url" content="' + from.href + '"'));
+  } else {
+    assert(page.includes('name="robots" content="noindex'));
+  }
+  for (const [, ref] of page.matchAll(
+    /\s(?:href|src|data-full|property="og:image" content)="([^"]+)"/g,
+  )) {
+    verifyReference(ref, from);
+  }
+  for (const [, srcset] of page.matchAll(/\ssrcset="([^"]+)"/g)) {
+    for (const size of srcset.split(',')) verifyReference(size.trim().split(/\s+/)[0], from);
+  }
+}
+
+// A draft excluded from the page list must not leave behind a public, unlinked image.
+const output = [...html.values()].join('\n');
+for (const file of files) {
+  if (file.startsWith('_astro/') && file.endsWith('.webp')) {
+    assert(output.includes(base.pathname + file), 'Unreferenced image in build: ' + file);
+  }
+}
+
+const cards = [...index.matchAll(/<a id="work-([^"]+)" href="([^"]+)" data-full="([^"]+)"/g)];
+const details = [...html.keys()].filter((file) => file.startsWith('works/'));
+const artworkImages = JSON.parse(await readFile(path.join(root, 'artwork-images.json'), 'utf8'));
+assert.deepEqual(artworkImages, Object.fromEntries(cards.map(([, id, , full]) => [id, full])));
+assert(
+  cards.length > 0 && cards.length === details.length,
+  'Gallery and individual pages should agree.',
+);
+assert.equal(new Set(cards.map(([, id]) => id)).size, cards.length);
+for (const [i, [, id, href, full]] of cards.entries()) {
+  const page = html.get('works/' + id + '/index.html');
+  assert.equal(href, base.pathname + 'works/' + id + '/');
+  assert(page?.includes('id="full" src="' + full + '"'), 'Mismatched art on ' + href);
+  assert(
+    page.match(/id="number"[^>]*>([^<]+)</)?.[1] === `${i + 1} / ${cards.length}`,
+    'Incorrect gallery position: ' + href,
+  );
+  if (cards.length > 1) {
+    for (const step of [-1, 1]) {
+      const expected = cards[(i + step + cards.length) % cards.length][2];
+      assert(
+        page.includes(`data-step="${step}" href="${expected}"`),
+        'Incorrect adjacent work on ' + href,
+      );
+    }
+  }
+}
+
+assert(!index.includes('id="random"') && !index.includes('href="#works"'));
+assert(!index.includes('class="wink"'), 'The cover should display the original expression.');
+const year = new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Taipei', year: 'numeric' });
+const footer = index.match(/<footer[^>]*>([\s\S]*?)<\/footer>/)?.[1] ?? '';
+const credit = footer.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+assert(
+  credit.includes(
+    `Artworks © ${year} 勾勾 and respective rights holders. Developed and maintained by 乾太.`,
+  ),
+  'Incorrect artwork and developer credits.',
+);
+assert(index.includes('data-mode="grid" aria-pressed="true"'));
+assert(index.includes('data-mode="list" aria-pressed="false"'));
+assert(index.includes('id="gallery" data-layout="grid"'));
+assert(index.includes('id="view-title"'));
+assert(index.includes(base.pathname + 'images/gougou.svg'));
+assert(files.has('fonts/SIL_Open_Font_License_1.1.txt'));
+assert(!output.includes('skyline.webp'), 'The city is no longer part of the cover.');
+
+const cover = index.match(/<a href="([^"]+)" id="cover-art"[^>]*>([\s\S]*?)<\/a>/);
+if (cover) {
+  const work = cards.find((item) => item[2] === cover[1]);
+  assert(work && cover[2].includes(work[3]), 'The cover must open the matching public artwork.');
+}
+const sprite = 'images/street/walk-pixel.png';
+assert(index.includes(base.pathname + sprite));
+const png = await readFile(path.join(root, sprite));
+assert.equal(png.toString('ascii', 1, 4), 'PNG');
+assert.equal(
+  png.readUInt32BE(16),
+  4 * png.readUInt32BE(20),
+  'Walk sprite must have four equal square frames.',
+);
+console.log(
+  `Verified ${html.size} pages, ${cards.length} works, commissions, social links, cover, gallery controls, local links, responsive images, sprite and indexing settings.`,
+);
