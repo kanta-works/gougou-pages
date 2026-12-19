@@ -104,6 +104,7 @@ function setup(settings = {}) {
   };
   vm.runInNewContext(gs, app);
   Object.assign(app, {
+    dispatchCommission_: () => hooks.dispatch?.(),
     privateFolder_(kind) {
       assert.equal(kind, 'requests');
       return folder;
@@ -206,7 +207,7 @@ test('預設關閉，未登入不能管理。開關和案件狀態都有版本�
   ])
     assert.throws(() => call('admin.' + action, { open: true, revision: 0 }), /AUTH/);
   assert.throws(() => set('true', 0), /VALIDATION/);
-  assert.deepEqual(set(true, 0), { open: true, revision: 1 });
+  assert.deepEqual(set(true, 0), { open: true, revision: 1, deployment: 'queued' });
   assert.throws(() => set(false, 0), /CONFLICT/);
   const { receipt } = submit(letter());
   assert.throws(
@@ -218,6 +219,31 @@ test('預設關閉，未登入不能管理。開關和案件狀態都有版本�
   assert.equal(updated.status, change.status);
   assert.equal(updated.revision, 2);
   assert.throws(() => admin('requests.update', change), /CONFLICT/);
+});
+
+test('關單後部署派送失敗仍拒收舊頁投件，同版本重試只派送，不改開關', () => {
+  const { call, set, submit, hooks, tables, files } = setup();
+  set(true, 0);
+  let attempts = 0;
+  hooks.dispatch = () => {
+    if (++attempts === 1) throw new Error('private GitHub details');
+  };
+  const closed = { open: false, revision: 2 };
+  assert.deepEqual(set(false, 1), { ...closed, deployment: 'failed' });
+  assert.deepEqual(call('commission.status'), closed);
+  assert.throws(() => submit(letter({ image })), /CLOSED/);
+  assert.equal(files.size, 0);
+  assert.equal(tables.Requests.size, 0);
+
+  let writes = 0;
+  hooks.before = (table) => {
+    if (table === 'Settings') writes++;
+  };
+  assert.throws(() => set(false, 1), /CONFLICT/);
+  assert.deepEqual(set(false, 2), { ...closed, deployment: 'queued' });
+  assert.deepEqual(call('commission.status'), closed);
+  assert.equal(writes, 0);
+  assert.equal(attempts, 2);
 });
 
 test('同編號同內容重試取得相同回執。關單後仍可查收先前回執，不會重複入件', () => {

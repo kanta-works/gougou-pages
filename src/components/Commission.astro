@@ -2,23 +2,21 @@
 import Icon from './Icon.astro';
 import SocialLinks from './SocialLinks.astro';
 import RequestForm from './RequestForm.astro';
-import { configured, loginOnly } from '../services/api';
+import { configured } from '../services/api';
 import { home, social, commissionUrl } from '../data/site';
-import commission from '../data/commission.json';
+import commission from '../data/commission';
 
 interface Props {
   standalone?: boolean;
 }
 const Heading = Astro.props.standalone ? 'h1' : 'h2';
-const { requestUrl, closedMessage, openMessage } = commission;
-const open = !configured && !loginOnly && commission.open;
-if (typeof open !== 'boolean') throw new Error('委託開關 open 需要填入 true 或 false。');
+const { open, requestUrl, closedMessage, openMessage } = commission;
 const form = requestUrl.trim();
-if (open && form && new URL(form).protocol !== 'https:')
+if (open && !configured && form && new URL(form).protocol !== 'https:')
   throw new Error('請使用 HTTPS 委託表單網址。');
 ---
 
-<article class="notice" data-open={String(open)} data-remote={configured ? 'true' : undefined}>
+<article class="notice" data-open={String(open)}>
   <a class="close" href={home} aria-label="關閉委託資訊">
     <Icon name="close" />
   </a>
@@ -75,64 +73,28 @@ if (open && form && new URL(form).protocol !== 'https:')
     <div class="headline">
       <Heading id="commission-title">插畫委託</Heading>
       <span class="label" role="status">
-        {configured ? '尚未確認' : open ? '開放委託' : '暫停接單'}
+        {open ? '開放委託' : '暫停接單'}
       </span>
     </div>
-    {configured ? (
-      <>
-        <p id="commission-note" data-closed={closedMessage} data-opened={openMessage}>
-          請啟用 JavaScript 以確認目前的收件狀態。
-        </p>
-        <button id="recheck" type="button" hidden>
-          重新確認
-        </button>
-        <div id="commission-social">
-          <SocialLinks />
-        </div>
-        {Astro.props.standalone ? (
-          <RequestForm />
-        ) : (
-          <a class="apply" data-request-link href={commissionUrl} hidden>
-            填寫委託表單 <Icon name="arrow" />
-          </a>
-        )}
-      </>
-    ) : open ? (
-      <>
-        <p>{openMessage}</p>
-        <a
-          class="apply"
-          data-apply
-          href={form || social.x}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {form ? '填寫委託表單' : '到 X 詢問委託'} <Icon name="arrow" />
-          <span class="sr">（另開分頁）</span>
-        </a>
-      </>
+    <p id="commission-note">{open ? openMessage : closedMessage}</p>
+    {!open ? (
+      <SocialLinks />
+    ) : !configured ? (
+      <a class="apply" data-apply href={form || social.x} target="_blank" rel="noopener noreferrer">
+        {form ? '填寫委託表單' : '到 X 詢問委託'} <Icon name="arrow" />
+        <span class="sr">（另開分頁）</span>
+      </a>
+    ) : Astro.props.standalone ? (
+      <RequestForm />
     ) : (
-      <>
-        <p>{closedMessage}</p>
-        <SocialLinks />
-      </>
+      <a class="apply" data-request-link href={commissionUrl}>
+        填寫委託表單 <Icon name="arrow" />
+      </a>
     )}
   </div>
 </article>
 
-<script>
-  import { configured } from '../services/api';
-  if (configured) void import('../scripts/commission');
-</script>
-
 <style>
-  #recheck {
-    min-height: 44px;
-    font-weight: 700;
-    text-decoration: underline;
-    text-underline-offset: 4px;
-    margin: -8px 0 12px;
-  }
   .notice:has(#request:not([hidden])) .letter {
     width: clamp(115px, 24%, 158px);
   }

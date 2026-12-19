@@ -20,7 +20,11 @@
 | `GITHUB_PRIVATE_KEY` | Apps Script 屬性 | PEM 私鑰含首尾行，可將換行輸入成 `\n`。 |
 | `RELEASE_SECRET` | Apps Script 屬性及 Actions **Secret** | 使用 `npm run setup:keys` 產生的同一份發布密鑰。與登入密鑰分開。輪替時先等待當前工作結束，再同步更新兩端。 |
 
-## 一次發布如何進行
+## 委託開關和網站建置
+
+管理員切換收件時，[Apps Script](../backend/apps-script/Requests.gs) 儲存狀態後，直接對 main 派送不含作品參數的一般部署，無需修改 Git 內容。一般部署和作品發布都會在建置前向 `commission.status` 取得最新的布林值與版本，透過 `GITHUB_ENV` 交給 Astro 和網站檢查。只將這兩欄寫入 Pages 的 `commission-state.json` 供工作桌核對。訪客直接讀取靜態 HTML。讀取失敗或格式錯誤會中止部署，維持上一版網站。關單時收件服務已立即拒收新件，與網站部署進度無關。
+
+## 一次作品發布如何進行
 
 1. [Release.gs](../backend/apps-script/Release.gs) 使用 [GitHub App JWT](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app) 取得僅限本站的短效安裝權杖，讀取 main 後送出 `release_job` 和 `expected_sha`。派送時不傳送圖片、文字或 Drive ID。
 2. 一般 PR 只執行唯讀驗證。僅在 main 的指定發布工作開啟寫入權。未填 `SITE_URL` 不部署。依 [GitHub concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) 將同一分支的工作排隊。若等待期間 main 改變，此次發布停止，避免覆蓋較新版本。

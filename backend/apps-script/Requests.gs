@@ -1,4 +1,4 @@
-// 公開狀態只包含開關與版本。未設定時維持關閉，讀取錯誤由前端停用表單。
+// 工作桌與 Pages 建置只需要開關和版本。未設定時維持關閉，讀取錯誤時中止建置。
 function commissionStatus_() {
   const state = readRow_('Settings', 'commission');
   if (!state) return { open: false, revision: 0 };
@@ -16,24 +16,39 @@ function requestAction_(action, payload, actor) {
 
   requireValue_(actor && actor.id && actor.expiresAt > Date.now(), '請重新登入。', 'AUTH');
   if (action === 'admin.commission.set') {
-    requireValue_(typeof payload.open === 'boolean', '請選擇收件狀態。');
-    return lock_(() => {
+    requireValue_(
+      Object.keys(payload).every((key) => key === 'open' || key === 'revision') &&
+        typeof payload.open === 'boolean' &&
+        Number.isSafeInteger(payload.revision) &&
+        payload.revision >= 0,
+      '請提供收件狀態和目前的版本。',
+    );
+    const saved = lock_(() => {
       const current = commissionStatus_();
       requireValue_(
         current.revision === payload.revision,
         '收件狀態已更新，請重新整理。',
         'CONFLICT',
       );
-      const state = { open: payload.open, revision: current.revision + 1 };
-      writeRow_('Settings', 'commission', state);
+      const retry = current.open === payload.open;
+      const state = retry ? current : { open: payload.open, revision: current.revision + 1 };
+      if (!retry) writeRow_('Settings', 'commission', state);
       writeRow_('History', randomKey_(), {
         actor: actor.id,
         action,
+        retry,
         ...state,
         at: new Date().toISOString(),
       });
       return state;
     });
+    // 試算表寫入並釋放鎖後才聯絡 GitHub。即使派送失敗，關單也必須立即生效。
+    try {
+      dispatchCommission_();
+      return { ...saved, deployment: 'queued' };
+    } catch (error) {
+      return { ...saved, deployment: 'failed' };
+    }
   }
   if (action === 'admin.requests.list') {
     const requests = sheetRows_('Requests').map(({ data }) => requestSummary_(data));

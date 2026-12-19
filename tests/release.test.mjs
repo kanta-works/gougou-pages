@@ -126,6 +126,62 @@ test('GitHub App 只取得指定倉庫的短效授權，派送工作不攜帶私
     ref: 'main',
     inputs: { release_job: env.RELEASE_JOB, expected_sha: fakeSha },
   });
+  calls.length = 0;
+  s.dispatchCommission_();
+  assert.equal(calls.length, 2);
+  assert.equal(
+    calls[1].url,
+    'https://api.github.com/repos/example/test-repo/actions/workflows/pages.yml/dispatches',
+  );
+  assert.deepEqual(JSON.parse(calls[1].options.payload), { ref: 'main' });
+});
+
+test('一般更新、開關和作品發布在建置前取得開關，無效回應不能寫入環境或部署', async (t) => {
+  const workflow = parse(
+    await readFile(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8'),
+  );
+  for (const job of [workflow.jobs.build, workflow.jobs.release]) {
+    const step = job.steps.findIndex((s) => s.run === 'node scripts/release.mjs commission');
+    assert(step >= 0 && step < job.steps.findIndex((s) => s.run === 'npm run build'));
+    assert(!JSON.stringify(job.steps[step]).includes('secrets.'));
+  }
+  const dir = await mkdtemp(join(tmpdir(), 'commission-test-'));
+  t.after(() => rm(dir, { force: true, recursive: true }));
+  const settings = {
+    GITHUB_ENV: join(dir, 'env'),
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_SHA: fakeSha,
+    GITHUB_EVENT_NAME: 'push',
+    PUBLIC_GAS_URL: env.PUBLIC_GAS_URL,
+  };
+  let data;
+  const mock = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, env.PUBLIC_GAS_URL);
+    assert.deepEqual(JSON.parse(init.body), { action: 'commission.status' });
+    return Response.json({ ok: true, data });
+  });
+  await assert.rejects(
+    runRelease('commission', { ...settings, GITHUB_EVENT_NAME: 'pull_request' }),
+  );
+  assert.equal(mock.mock.callCount(), 0);
+  for (const invalid of [
+    null,
+    { open: 'true', revision: 4 },
+    { open: true, revision: -1 },
+    { open: true, revision: '1\nOTHER=value' },
+    { open: false, revision: 1.5 },
+  ]) {
+    data = invalid;
+    await assert.rejects(runRelease('commission', settings));
+  }
+  data = { open: true, revision: 3, extra: 'ignored' };
+  await runRelease('commission', settings);
+  data = { open: false, revision: 4 };
+  await runRelease('commission', { ...settings, GITHUB_EVENT_NAME: 'workflow_dispatch' });
+  assert.equal(
+    await readFile(settings.GITHUB_ENV, 'utf8'),
+    'COMMISSION_OPEN=true\nCOMMISSION_REVISION=3\nCOMMISSION_OPEN=false\nCOMMISSION_REVISION=4\n',
+  );
 });
 
 test('runner 與 Apps Script 同一簽章格式，拒絕竄改、過期、跨倉庫、重放及任意 Drive ID', async () => {

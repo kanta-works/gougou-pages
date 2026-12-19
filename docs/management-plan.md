@@ -2,11 +2,11 @@
 
 2026-12-18 · 原始規劃與原型試用紀錄
 
-**目前進度**　正式程式已完成本機驗證，管理員指定為勾勾和乾太，勾勾專屬的 Apps Script 回呼已部署，登入與收件尚未啟用。下文保留規劃時的建議與選項。實際架構、服務設定與限制以[啟用指南](operations.md)和[作品發布](release.md)為準。
+**目前進度**　正式站已啟用登入、作品管理與收件。下文保留規劃時的建議與選項。實際架構、服務設定與限制以[啟用指南](operations.md)和[作品發布](release.md)為準。
 
 **採用獨立靜態管理頁 `/admin/`。** 勾勾在同一頁管理作品、開關委託、讀取來信。訪客在 `/commission/` 填寫需求。網站維持 Astro 和 GitHub Pages。正式版建議用 Google Apps Script 按需驗證 Telegram 身分、讀寫私人 Google 試算表及 Drive，免自架常駐伺服器。
 
-三個動作各有明確的完成時間。**存草稿只給作者看，發布要等站點更新成功，委託開關儲存後就生效。** 收到委託只代表收到需求，接不接案由勾勾另外決定。
+三個動作各有明確的完成時間。**存草稿只給作者看，發布要等站點更新成功，委託開關儲存後立即套用收件規則，網站顯示等部署完成後更新。** 收到委託只代表收到需求，接不接案由勾勾另外決定。
 
 ## 先用本機試一次
 
@@ -21,7 +21,7 @@
 | 重新開放，按「送出委託」 | 訪客取得模擬編號，勾勾在「委託信箱」看到同一編號、內容及附件，可更新處理狀態。 |
 | 結束試用或重整管理頁 | 清除模擬作品變更、收件與開關。重新試填時從新管理頁再開訪客頁。 |
 
-[原型](../prototype/)是獨立的 Astro 靜態建置，輸出至 `artifacts/prototype/`，只使用同一瀏覽器的分頁通訊和記憶體。示範按鈕沒有驗證身分，請勿把試用產物部署到公開站。正式 `npm run build` 只發布 `dist/`，沒有這些模擬功能。原站目前仍用 [commission.json](../src/data/commission.json) 設定，預設暫停。尚未建立任何雲端資料、傳送通知或發布網站。
+[原型](../prototype/)是獨立的 Astro 靜態建置，輸出至 `artifacts/prototype/`，只使用同一瀏覽器的分頁通訊和記憶體。示範按鈕沒有驗證身分，請勿把試用產物部署到公開站。正式 `npm run build` 只發布 `dist/`，沒有這些模擬功能。未設定服務時用 [commission.json](../src/data/commission.json) 設定，預設暫停。
 
 ---
 
@@ -50,10 +50,10 @@
 | --- | --- |
 | 暫停 | 保留信封和社群，隱藏新表單。已收件照常處理。 |
 | 開放 | 首頁開放填表入口，連到獨立的委託頁。直接進委託頁也可填寫。 |
-| 填到一半暫停 | 保留分頁內的文字與參考圖，顯示原因並停用送出。再次開放後可繼續。 |
-| 無法確認、停用 JavaScript 或服務額度用盡 | 可看作品與社群，暫停新投遞，提供重查。不得退回已過期的外部表單。 |
+| 填到一半暫停 | 送出時提示已關單，停用送出並保留原分頁內容供複製。 |
+| 無法確認、停用 JavaScript 或服務額度用盡 | 可看作品、社群和已發布的收件狀態。不得退回已過期的外部表單。 |
 
-正式接上服務後，[導覽](../src/components/Navigation.astro)、[首頁彈窗](../src/components/Commission.astro)和[獨立頁](../src/pages/commission.astro)讀同一狀態。進站、開啟委託、分頁恢復顯示時重查，表單可見期間建議每 60 秒刷新。送出當下再由 Apps Script 核對一次。首頁彈窗本來會改寫網址，填表入口須完整載入獨立頁。分享摘要使用中性文案。遠端模式沿用 JSON 的說明文字，停用靜態 `open` 與外連入口，避免兩個收件來源。
+[導覽](../src/components/Navigation.astro)、[首頁彈窗](../src/components/Commission.astro)和[獨立頁](../src/pages/commission.astro)共用建置時讀取的開關。切換後自動觸發 GitHub Pages 部署。訪客端不查詢開關，投遞時由 Apps Script 核對最新狀態。
 
 ### 4. 填寫需求與回覆
 
@@ -98,9 +98,9 @@
 
 | 誰能用 | 動作 | 驗證與結果 |
 | --- | --- | --- |
-| 訪客 | `commission.status` | 僅回傳 `open` 與 `revision`。讀取失敗視為未知。 |
+| 工作桌與建置流程 | `commission.status` | 公開回傳 `open` 與 `revision`。讀取失敗停止部署。 |
 | 訪客 | `requests.submit` | 隨機 `requestId`、文字、選填圖片與資料用途同意。只有同時提供 `telegramConsent: true` 的新件可發送通知。成功只回收件編號。 |
-| 管理員 | `admin.commission.set` | 傳目標 `open` 和 `expectedRevision`，比對後更新版本。過期回傳衝突，重新載入。 |
+| 管理員 | `admin.commission.set` | 傳目標 `open` 和 `revision`，核對版本後儲存並派送部署。相同設定可重試部署，版本過期時拒絕操作。 |
 | 管理員 | `admin.requests.list/get/update` | 分頁摘要、單筆詳情、處理狀態。取圖須核對附件隸屬該委託。 |
 | 管理員 | `admin.requests.delete` | 只接受 `receipt` 和 `revision`。核對版本、檔案歸屬與內容後，將該筆附圖移到 Drive 垃圾桶並移除收件列。刪除紀錄阻擋同編號再次入件。 |
 | 管理員 | `admin.works.list/save/publish/unpublish` | 儲存完整草稿，核准特定版本再排程發布。更新時帶預期版本。 |

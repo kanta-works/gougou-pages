@@ -24,8 +24,10 @@ assert(admin.includes('id="delete-request"') && admin.includes('id="confirm-dele
 assert(admin.includes('id="cancel-delete"') && /id="delete-confirmation"[^>]*hidden/.test(admin));
 assert(admin.includes('Google Drive 垃圾桶') && admin.includes('Telegram 訊息不會撤回'));
 assert(!admin.includes('rel="canonical"') && admin.includes('name="robots" content="noindex'));
-const remote = index.includes('data-remote="true"');
+const published = index.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
+const base = new URL(published ?? 'https://local.invalid/');
 const loginOnly = admin.includes('data-login-only="true"');
+const remote = !loginOnly && admin.includes('限已授權的管理員。');
 const fullService = process.env.PUBLIC_GAS_URL?.trim();
 const loginService = process.env.PUBLIC_LOGIN_GAS_URL?.trim();
 if (fullService || loginService) {
@@ -37,50 +39,73 @@ if (loginOnly) {
   assert(!remote && admin.includes('已登入') && admin.includes('作品管理與委託功能尚未開放。'));
   assert(admin.includes('id="logout"') && /id="reload"[^>]* hidden/.test(admin));
   assert(/class="tabs" hidden/.test(admin) && /id="portfolio"[^>]* hidden/.test(admin));
-  for (const page of [index, commission]) {
-    assert(!/data-remote=|data-request-link|id="request"/.test(page), '純登入站不可載入委託表單。');
+}
+const settings = JSON.parse(
+  await readFile(new URL('../src/data/commission.json', import.meta.url), 'utf8'),
+);
+const snapshot = JSON.parse(await readFile(path.join(root, 'commission-state.json'), 'utf8'));
+const open =
+  remote && process.env.COMMISSION_OPEN !== undefined
+    ? process.env.COMMISSION_OPEN === 'true'
+    : !loginOnly && settings.open;
+const revision = remote ? Number(process.env.COMMISSION_REVISION ?? 0) : 0;
+assert.deepEqual(snapshot, { open, revision }, '委託狀態檔與建置設定不符。');
+const nav = index.match(/<a id="commission-link"([^>]*)>([^<]+)<\/a>/);
+const destination = 'href="' + base.pathname + 'commission/"';
+assert(nav?.[1].includes(destination));
+assert.equal(nav[1].includes('class="open"'), open);
+assert.equal(nav[2].trim(), open ? '開放委託' : '委託資訊');
+for (const page of [index, commission]) {
+  assert(!/data-remote=|id="recheck"|尚未確認/.test(page));
+  assert(page.includes('data-open="' + open + '"'), 'Commission switch mismatch.');
+  const label = page.match(/<span class="label"[^>]*>([^<]+)<\/span>/)?.[1].trim();
+  assert.equal(label, open ? '開放委託' : '暫停接單');
+  assert(/<p id="commission-note"[^>]*>\s*[^<\s]/.test(page));
+  assert.equal(page.includes('data-request-link'), open && remote && page === index);
+  assert.equal(page.includes('id="request"'), open && remote && page === commission);
+  assert.equal(page.includes('data-apply'), open && !remote);
+  if (open && !remote) {
+    const action = page.match(/<a [^>]*data-apply[^>]+>/)?.[0];
+    const href = action?.match(/href="([^"]+)"/)?.[1].replaceAll('&amp;', '&');
+    assert.equal(href, settings.requestUrl.trim() || 'https://x.com/Goukogouko');
   }
 }
-if (remote) {
+if (open && remote) {
+  const link = index.match(/<a [^>]*data-request-link[^>]*>/)?.[0];
+  assert(link?.includes(destination) && !link.includes('hidden'));
+  const form = commission.match(/<form id="request"[^>]*>/)?.[0];
+  assert(form && !form.includes('hidden'));
+  assert(/<button [^>]*id="submit"[^>]*disabled/.test(commission));
   const purpose = commission.match(/<p [^>]*id="purpose"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? '';
   for (const term of ['暱稱', '聯絡方式', '委託需求', '參考圖', 'Telegram', '管理員'])
     assert(purpose.includes(term), '委託資料用途說明缺少「' + term + '」。');
   const consent = commission.match(/<input [^>]*id="consent"[^>]*>/)?.[0] ?? '';
   assert(/\brequired\b/.test(consent) && consent.includes('aria-describedby="purpose"'));
 }
+// 只有管理頁可以查詢收件狀態。連同延遲載入的訪客端程式一起檢查。
+const adminScripts = new Set([...admin.matchAll(/<script [^>]*src="([^"]+)"/g)].map((m) => m[1]));
+for (const [file, page] of html) {
+  if (file !== 'admin/index.html')
+    for (const src of adminScripts) if (page.includes(src)) adminScripts.delete(src);
+}
 for (const file of files) {
   if (!/\.(?:html|js|json|txt)$/.test(file)) continue;
   const data = await readFile(path.join(root, file), 'utf8');
+  if (
+    file !== 'admin/index.html' &&
+    !adminScripts.has(base.pathname + file) &&
+    /\.(?:html|js)$/.test(file)
+  )
+    assert(
+      !/commission\.status|commission-state\.json/.test(data),
+      '訪客端不應查詢委託狀態。' + file,
+    );
   assert(
     !/gougou-preview-|模擬 Telegram 登入|wheat@example\.com|TELEGRAM_CLIENT_SECRET|TELEGRAM_BOT_TOKEN|TELEGRAM_NOTIFY_USER_IDS|\b\d{6,16}:[A-Za-z0-9_-]{30,}|ADMIN_TELEGRAM_IDS|SESSION_SECRET|RELEASE_SECRET|PROJECT_FOLDER_ID|ROOT_FOLDER_ID|REQUESTS_FOLDER_ID|WORKS_FOLDER_ID|DATABASE_ID|BEGIN (?:RSA )?PRIVATE KEY/.test(
       data,
     ),
     'Private or prototype content in ' + file,
   );
-}
-const settings = JSON.parse(
-  await readFile(new URL('../src/data/commission.json', import.meta.url), 'utf8'),
-);
-const staticOpen = !loginOnly && settings.open;
-for (const page of [index, commission]) {
-  if (remote) {
-    assert(page.includes('data-remote="true"') && page.includes('data-open="false"'));
-    assert(!page.includes('data-apply') && page.includes('尚未確認'));
-    assert(
-      page === index
-        ? /data-request-link [^>]*hidden/.test(page)
-        : /<form id="request" [^>]*hidden/.test(page),
-    );
-    continue;
-  }
-  assert(page.includes('data-open="' + staticOpen + '"'), 'Commission switch mismatch.');
-  assert.equal(page.includes('data-apply'), staticOpen, 'Commission action mismatch.');
-  assert(page.includes(staticOpen ? '開放委託' : '暫停接單'));
-  if (staticOpen) {
-    const action = page.match(/<a [^>]*data-apply[^>]+>/)?.[0];
-    const href = action?.match(/href="([^"]+)"/)?.[1].replaceAll('&amp;', '&');
-    assert.equal(href, settings.requestUrl.trim() || 'https://x.com/Goukogouko');
-  }
 }
 for (const page of [index, html.get('about/index.html')]) {
   for (const domain of ['www.twitch.tv', 'www.facebook.com', 'x.com']) {
@@ -94,8 +119,6 @@ for (const page of [index, html.get('about/index.html')]) {
     'A static page cannot assume a live status.',
   );
 }
-const published = index.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
-const base = new URL(published ?? 'https://local.invalid/');
 const configured = process.env.SITE_URL?.trim();
 if (configured)
   assert.equal(published, configured.replace(/\/?$/, '/'), 'Incorrect deployment URL.');

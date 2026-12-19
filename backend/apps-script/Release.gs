@@ -1,4 +1,4 @@
-// GitHub App 僅用於讀取 main 的版本及觸發核准工作。寫入由 main 的 Actions 工作完成。
+// GitHub App 僅用於讀取 main 的版本及觸發 Pages。寫入由 main 的 Actions 工作完成。
 function releaseRepo_() {
   const repo = setting_('GITHUB_REPOSITORY');
   requireValue_(
@@ -45,9 +45,8 @@ function checkReleaseConfig_() {
   return { repo, app, installation };
 }
 
-function dispatchRelease_(jobId) {
+function pagesAccess_() {
   const { repo, app, installation } = checkReleaseConfig_();
-  requireValue_(/^[A-Za-z0-9_-]{32,128}$/.test(jobId), '發布工作編號無效。', 'CONFIG');
   const now = Math.floor(Date.now() / 1000);
   const encode = (value) => Utilities.base64EncodeWebSafe(value).replace(/=+$/, '');
   const header = encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
@@ -77,8 +76,18 @@ function dispatchRelease_(jobId) {
     '無法取得發布授權。',
     'GITHUB',
   );
-  const root = 'repos/' + repo + '/';
-  const token = installationToken.token;
+  return { root: 'repos/' + repo + '/', token: installationToken.token };
+}
+
+// 開關只觸發一般建置。由 runner 讀取最新狀態，不傳送可覆蓋設定的工作參數。
+function dispatchCommission_() {
+  const { root, token } = pagesAccess_();
+  releaseGitHub_(root + 'actions/workflows/pages.yml/dispatches', token, { ref: 'main' });
+}
+
+function dispatchRelease_(jobId) {
+  requireValue_(/^[A-Za-z0-9_-]{32,128}$/.test(jobId), '發布工作編號無效。', 'CONFIG');
+  const { root, token } = pagesAccess_();
   const ref = releaseGitHub_(root + 'git/ref/heads/main', token);
   requireValue_(
     ref.object && /^[0-9a-f]{40}$/.test(ref.object.sha),

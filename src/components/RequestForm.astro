@@ -3,8 +3,9 @@ import Icon from './Icon.astro';
 import { social } from '../data/site';
 ---
 
-<form id="request" autocomplete="off" hidden>
-  <fieldset id="fields">
+<noscript>請啟用 JavaScript 後再填寫與送出委託。</noscript>
+<form id="request" autocomplete="off">
+  <fieldset id="fields" disabled>
     <legend class="sr">填寫委託</legend>
     <label hidden aria-hidden="true">
       網站
@@ -97,6 +98,9 @@ import { social } from '../data/site';
   </p>
   <p>請保留收件編號，等候勾勾聯絡。收到需求不代表已接案。</p>
 </section>
+<script>
+  import '../scripts/commission';
+</script>
 <style>
   form,
   #done {

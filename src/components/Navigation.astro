@@ -1,9 +1,8 @@
 ---
 import SocialLinks from './SocialLinks.astro';
-import commission from '../data/commission.json';
-import { configured, loginOnly } from '../services/api';
+import commission from '../data/commission';
 import { home, aboutUrl, commissionUrl } from '../data/site';
-const open = !configured && !loginOnly && commission.open;
+const { open } = commission;
 ---
 
 <header class="container" id="top">

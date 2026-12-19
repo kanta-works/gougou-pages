@@ -21,15 +21,19 @@ export async function releaseRequest(env, action, result = {}, fetcher = fetch) 
   assert(
     jobId.test(RELEASE_JOB) && typeof RELEASE_SECRET === 'string' && RELEASE_SECRET.length >= 32,
   );
-  assert(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(PUBLIC_GAS_URL));
   const params = { ...result, repo: GITHUB_REPOSITORY, jobId: RELEASE_JOB };
+  return serviceRequest(PUBLIC_GAS_URL, () => envelope(action, params, RELEASE_SECRET), fetcher);
+}
+
+async function serviceRequest(endpoint, body, fetcher) {
+  assert(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint));
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt) await wait(attempt * 1000);
     const signal = AbortSignal.timeout(90000);
-    let response = await fetcher(PUBLIC_GAS_URL, {
+    let response = await fetcher(endpoint, {
       method: 'POST',
       redirect: 'manual',
-      body: envelope(action, params, RELEASE_SECRET),
+      body: body(),
       signal,
       headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
     }).catch(() => null);
@@ -115,6 +119,21 @@ async function report(env, status, commit) {
 
 export async function runRelease(command, env = process.env) {
   assert(env.GITHUB_REF === 'refs/heads/main' && sha.test(env.GITHUB_SHA));
+  if (command === 'commission') {
+    assert(['push', 'workflow_dispatch'].includes(env.GITHUB_EVENT_NAME));
+    const snapshot = await serviceRequest(
+      env.PUBLIC_GAS_URL,
+      () => JSON.stringify({ action: 'commission.status' }),
+      fetch,
+    );
+    assert(typeof snapshot?.open === 'boolean');
+    assert(Number.isSafeInteger(snapshot.revision) && snapshot.revision >= 0);
+    await appendFile(
+      env.GITHUB_ENV,
+      'COMMISSION_OPEN=' + snapshot.open + '\nCOMMISSION_REVISION=' + snapshot.revision + '\n',
+    );
+    return;
+  }
   if (command === 'current') {
     await latest(env, env.RELEASE_SHA || env.GITHUB_SHA);
     return;
@@ -172,7 +191,11 @@ export async function runRelease(command, env = process.env) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   runRelease(process.argv[2]).catch(() => {
     // 錯誤物件可能含權杖、私人檔名、表單內容或一次性重新導向網址。
-    console.error('作品發布未完成。請檢查此步驟的設定、main 版本和工作狀態。');
+    console.error(
+      process.argv[2] === 'commission'
+        ? '無法取得有效的委託設定，已停止部署。請檢查收件服務並重試。'
+        : '作品發布未完成。請檢查此步驟的設定、main 版本和工作狀態。',
+    );
     process.exitCode = 1;
   });
 }

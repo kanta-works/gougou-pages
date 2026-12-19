@@ -1,16 +1,13 @@
 ---
 import InfoLayout from '../layouts/InfoLayout.astro';
 import Commission from '../components/Commission.astro';
-import { open, closedMessage, openMessage } from '../data/commission.json';
-import { configured, loginOnly } from '../services/api';
+import commission from '../data/commission';
+import { configured } from '../services/api';
 
-const description = configured
-  ? '查看勾勾的插畫委託收件狀態，開放時可填寫需求和附上參考圖。'
-  : !loginOnly && open
-    ? openMessage
-    : closedMessage;
+const { open, openMessage, closedMessage } = commission;
+const description = open ? openMessage : closedMessage;
 ---
 
-<InfoLayout title="插畫委託" {description} narrow={!configured}>
+<InfoLayout title="插畫委託" {description} narrow={!configured || !open}>
   <Commission standalone />
 </InfoLayout>

@@ -181,6 +181,7 @@ function service({ initialize = true } = {}) {
     JSON.parse(context.callApi(JSON.stringify({ action, payload, token: credential })));
   let jobs = [];
   context.dispatchRelease_ = (id) => jobs.push(id);
+  context.dispatchCommission_ = () => {};
   if (initialize) context.setupGougou_();
   return {
     context,
@@ -279,6 +280,37 @@ test('公開 API 不讀取訂單、私稿和管理設定，拒絕偽造身分與
   props.ADMIN_TELEGRAM_IDS = '111,222';
   assert.equal(call('admin.works.list').error.code, 'AUTH');
 });
+test('委託開關僅允許管理員修改，試算表寫入並解鎖後才派送網站部署', () => {
+  const { call, context, jobs, props } = service();
+  const events = [];
+  context.SpreadsheetApp.flush = () => events.push('flush');
+  context.LockService.getScriptLock = () => ({
+    tryLock: () => true,
+    releaseLock: () => events.push('unlock'),
+  });
+  const deployments = [];
+  context.dispatchCommission_ = () => {
+    events.push('dispatch');
+    deployments.push(call('commission.status', {}, '').data);
+  };
+  const action = 'admin.commission.set';
+  const change = { open: true, revision: 0 };
+  assert.equal(call(action, change, '').error.code, 'AUTH');
+  assert.equal(call(action, { ...change, ref: 'other' }).error.code, 'VALIDATION');
+  assert.deepEqual(call('commission.status', {}, '').data, { open: false, revision: 0 });
+  assert.deepEqual(events, []);
+  const opened = { open: true, revision: 1 };
+  assert.deepEqual(call(action, change).data, { ...opened, deployment: 'queued' });
+  assert.deepEqual(events, ['flush', 'unlock', 'dispatch']);
+  assert.equal(call(action, change).error.code, 'CONFLICT');
+  props.ADMIN_TELEGRAM_IDS = '222';
+  assert.equal(call(action, opened).error.code, 'FORBIDDEN');
+  assert.deepEqual(call('commission.status', {}, '').data, opened);
+  assert.deepEqual(deployments, [opened]);
+  assert.deepEqual(jobs, []);
+  assert.equal(context.sheetRows_('PublishJobs').length, 0);
+});
+
 test('作品圖片私有，發布需核准版本，先保存再上線，過期版本和重複回覆不覆蓋', () => {
   const { call, context, jobs, items } = service();
   const draft = call('admin.works.save', input).data;

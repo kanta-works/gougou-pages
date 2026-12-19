@@ -58,9 +58,12 @@ const cover = originals.find((work) => work.id === site.cover);
           <h2 id="status" tabindex="-1">
             {loginOnly ? '已登入' : '正在確認'}
           </h2>
-          <p id="hint">
+          <p id="hint" role="status">
             {loginOnly ? '作品管理與委託功能尚未開放。' : '正在讀取目前的收件設定。'}
           </p>
+          <button id="redeploy" class="link" hidden>
+            重新部署委託資訊
+          </button>
         </div>
         <div class="buttons" hidden={loginOnly}>
           <button id="toggle" class="primary" disabled>

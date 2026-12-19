@@ -34,9 +34,14 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || inputs.release_job == ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      head: ${{ steps.source.outputs.commit }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        id: source
         with:
+          # 排隊時作品發布可能已推進 main，重新部署必須包含最新展示檔。
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && 'refs/heads/main' || '' }}
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -46,6 +51,9 @@ jobs:
       - run: npm test
       - run: npm run test:prototype
       - run: npm run check
+      - name: 取得最新委託開關
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PUBLIC_GAS_URL != ''
+        run: node scripts/release.mjs commission
       - run: npm run build
       - run: npm run test:site
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
@@ -84,6 +92,8 @@ jobs:
           RELEASE_SECRET: ${{ secrets.RELEASE_SECRET }}
           GITHUB_TOKEN: ${{ github.token }}
       - run: npm run check
+      - name: 取得最新委託開關
+        run: node scripts/release.mjs commission
       - run: npm run build
       - run: npm run test:site
       - name: 核對並保存展示檔
@@ -124,7 +134,7 @@ jobs:
       - name: 檢查網站版本仍為 main 最新提交
         run: node scripts/release.mjs current
         env:
-          RELEASE_SHA: ${{ needs.release.outputs.head }}
+          RELEASE_SHA: ${{ needs.release.outputs.head || needs.build.outputs.head }}
           GITHUB_TOKEN: ${{ github.token }}
       - name: 部署 GitHub Pages
         id: deployment

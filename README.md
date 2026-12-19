@@ -35,7 +35,11 @@ npm run preview
 | `PUBLIC_LOGIN_GAS_URL` | 只有 `/admin/` 連接登入服務。作品管理、信箱及委託停用 |
 | `PUBLIC_GAS_URL` | 搭配完整版 Apps Script 開放管理，訪客可在開單時透過 `/commission/` 投遞 |
 
-兩個變數只放同一個對外公開的 `/exec` 網址，依部署階段擇一使用。不要在 `PUBLIC_` 變數中填入密鑰。
+正式站在工作桌切換收件後會自動重新部署。一般推送和作品發布也會在建置時讀取最新開關。訪客看到的委託狀態已寫入靜態 HTML，只有送件時才連線至收件服務。部署進度和重試方式見[日常操作](docs/operations.md#日常操作)。
+
+本機預覽完整版可在設定 `PUBLIC_GAS_URL` 後匯出 `COMMISSION_OPEN=true` 和 `COMMISSION_REVISION=1`，再執行建置及網站檢查。省略這兩項時會使用下方 JSON 的預設開關，版本為 0。本機建置不查詢正式服務。
+
+`PUBLIC_GAS_URL` 和 `PUBLIC_LOGIN_GAS_URL` 只放同一個對外公開的 `/exec` 網址，依部署階段擇一使用。不要在 `PUBLIC_` 變數中填入密鑰。
 
 `npm test` 包含 `npm run build:backend`，會產生 `build/telegram-login/` 登入版和 `build/apps-script/` 完整版。所有 Google Drive 上傳、下載和 Apps Script 都使用「GouGou Pages」。部署順序及工作桌發布所需的最小權限見[作品發布與復原](docs/release.md)。
 
