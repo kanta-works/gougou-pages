@@ -45,8 +45,9 @@ import { social } from '../data/site';
     </button>
     <div class="privacy">
       <p id="purpose">
-        勾勾會將你的聯絡資料、委託內容及參考圖存放在私人 Google
-        試算表和雲端硬碟，僅供授權管理員在處理委託期間評估及聯繫。請勿附上敏感資料。如需刪除，請帶著收件編號
+        勾勾會將你的暱稱、聯絡方式、委託需求和參考圖存放在私人 Google
+        試算表和雲端硬碟。收件後，Telegram
+        機器人會將這些資料私訊給本站指定的管理員，僅供評估委託及聯繫你。請勿附上敏感資料。如需刪除，請附上收件編號
         <a href={social.x} target="_blank" rel="noopener noreferrer">
           私訊勾勾的 X
         </a>
@@ -54,7 +55,7 @@ import { social } from '../data/site';
       </p>
       <label>
         <input id="consent" type="checkbox" required aria-describedby="purpose" />
-        我同意上述資料用途
+        我同意上述資料用途及 Telegram 傳送方式
       </label>
     </div>
   </fieldset>

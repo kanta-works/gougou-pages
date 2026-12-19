@@ -181,26 +181,33 @@ function submitRequest_(payload) {
       insideRoot_(staged, folder);
       attachment = { id: staged.getId(), name: filename, type: image.type, hash };
     }
-    return lock_(() => {
-      if (check(revision) !== null) {
-        const now = new Date().toISOString();
-        writing = true;
-        writeRow_('Requests', receipt, {
-          receipt,
-          fingerprint,
-          name,
-          contact,
-          details,
-          consent,
-          image: attachment,
-          revision: 1,
-          status: '待查看',
-          createdAt: now,
-          updatedAt: now,
-        });
-      }
-      return { receipt };
+    const created = lock_(() => {
+      if (check(revision) === null) return null;
+      const now = new Date().toISOString();
+      // 舊表單只告知 Google 儲存用途。不能事後拿新同意欄替舊件補發。
+      const telegramConsent = payload.telegramConsent === true;
+      const item = {
+        receipt,
+        fingerprint,
+        name,
+        contact,
+        details,
+        consent,
+        telegramConsent,
+        notification: { status: telegramConsent ? 'pending' : 'skipped' },
+        image: attachment,
+        revision: 1,
+        status: '待查看',
+        createdAt: now,
+        updatedAt: now,
+      };
+      writing = true;
+      writeRow_('Requests', receipt, item);
+      return item;
     });
+    // 只有寫入新件的執行個體可以發送。鎖已釋放，HTTP 重試只會取回原收件編號。
+    if (created?.telegramConsent) notifyRequest_(created, bytes);
+    return { receipt };
   } finally {
     // 已嘗試寫入試算表時可能是回覆中斷，不能貿然刪圖。交由每日工作核對。
     if (staged && !writing) staged.setTrashed(true);

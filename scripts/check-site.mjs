@@ -38,11 +38,18 @@ if (loginOnly) {
     assert(!/data-remote=|data-request-link|id="request"/.test(page), '純登入站不可載入委託表單。');
   }
 }
+if (remote) {
+  const purpose = commission.match(/<p [^>]*id="purpose"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? '';
+  for (const term of ['暱稱', '聯絡方式', '委託需求', '參考圖', 'Telegram', '管理員'])
+    assert(purpose.includes(term), '委託資料用途說明缺少「' + term + '」。');
+  const consent = commission.match(/<input [^>]*id="consent"[^>]*>/)?.[0] ?? '';
+  assert(/\brequired\b/.test(consent) && consent.includes('aria-describedby="purpose"'));
+}
 for (const file of files) {
   if (!/\.(?:html|js|json|txt)$/.test(file)) continue;
   const data = await readFile(path.join(root, file), 'utf8');
   assert(
-    !/gougou-preview-|模擬 Telegram 登入|wheat@example\.com|TELEGRAM_CLIENT_SECRET|ADMIN_TELEGRAM_IDS|SESSION_SECRET|RELEASE_SECRET|PROJECT_FOLDER_ID|ROOT_FOLDER_ID|REQUESTS_FOLDER_ID|WORKS_FOLDER_ID|DATABASE_ID|BEGIN (?:RSA )?PRIVATE KEY/.test(
+    !/gougou-preview-|模擬 Telegram 登入|wheat@example\.com|TELEGRAM_CLIENT_SECRET|TELEGRAM_BOT_TOKEN|TELEGRAM_NOTIFY_USER_IDS|\b\d{6,16}:[A-Za-z0-9_-]{30,}|ADMIN_TELEGRAM_IDS|SESSION_SECRET|RELEASE_SECRET|PROJECT_FOLDER_ID|ROOT_FOLDER_ID|REQUESTS_FOLDER_ID|WORKS_FOLDER_ID|DATABASE_ID|BEGIN (?:RSA )?PRIVATE KEY/.test(
       data,
     ),
     'Private or prototype content in ' + file,

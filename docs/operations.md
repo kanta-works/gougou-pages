@@ -1,6 +1,6 @@
 # 勾勾的工作桌 · 啟用與維護
 
-2026-12-19 · `gougou-pages` 的同一個 `/exec` 網址已更新為第 2 版 Telegram Login OIDC。Google 帳號只授予「連線至外部服務」權限。`PROJECT_FOLDER_ID`、`WEB_APP_URL` 和 `SITE_URL` 已寫入專案。網站先啟用登入專用模式，正式登入需要在伺服端設定 Telegram 憑證、管理員名單與工作階段密鑰。私人試算表與委託收件尚未啟用。
+正式站使用同一個 `/exec` 提供 Telegram 登入、委託收件與作品管理。登入版僅供初次登記回呼，已啟用完整服務的站台請沿用完整版。
 
 ## 目前能做的事
 
@@ -63,9 +63,9 @@
 
 在 [部署 Web App](https://developers.google.com/apps-script/guides/web) 選擇以部署者執行、允許任何人存取。原因是訪客投件無須 Google 登入。匿名入口只允許查收件狀態、交件和啟動身分驗證，其他操作在服務端驗權。若 Google Workspace 管理政策禁止匿名 Web App，保留關單並先解決部署限制。
 
-開啟 [BotFather](https://t.me/BotFather) 小程式，選取 **LanLan Pages 已使用的 Bot → Login Widget**。沿用現有 Client ID、Client Secret 和 RS256。無須建立新 Bot、重設密鑰、取得 Bot Token 或修改 webhook。
+開啟 [BotFather](https://t.me/BotFather) 小程式，選取 **LanLan Pages 已使用的 Bot → Login Widget**。沿用現有 Client ID、Client Secret 和 RS256。登入本身無須 Bot Token，收件通知才使用。保留既有 Bot、密鑰與 webhook。
 
-在**勾勾獨立的 Apps Script 專案**開啟「專案設定 → 指令碼屬性」。只共用下表的兩個 `TELEGRAM_CLIENT_*` 值。兩站各自保管一份，勿整批複製 LanLan 設定，也不要將憑證放進網站 `.env` 或 GitHub Pages。
+在**勾勾獨立的 Apps Script 專案**開啟「專案設定 → 指令碼屬性」。登入共用下表的兩個 `TELEGRAM_CLIENT_*` 值。另行授權通知後，可共用同一隻 Bot 的 Token。兩站各自保管一份，勿整批複製 LanLan 設定，也不要將憑證放進網站 `.env` 或 GitHub Pages。
 
 | 屬性 | 設定 |
 | --- | --- |
@@ -73,6 +73,8 @@
 | `WEB_APP_URL` | `https://script.google.com/macros/s/勾勾部署識別碼/exec`，使用勾勾 Web App 的部署網址 |
 | `TELEGRAM_CLIENT_ID`、`TELEGRAM_CLIENT_SECRET` | 分別填入同一隻 Bot 的數字 Client ID 與 Login Widget 的 Client Secret |
 | `ADMIN_TELEGRAM_IDS` | 只填勾勾和乾太的 Telegram 數字 ID，以半形逗號分隔。名單空白或格式錯誤時拒絕登入。 |
+| `TELEGRAM_BOT_TOKEN` | 通知用 Bot Token，Bot 必須與登入 Client ID 相符。只放在私人指令碼屬性。 |
+| `TELEGRAM_NOTIFY_USER_IDS` | 本站另行核准的通知收件人數字 ID，以半形逗號分隔。只傳給同時列在本站管理員名單的私人帳號，留空停用通知。 |
 | `SESSION_SECRET` | 本機 `.local/gougou.keys.json` 的同名值，僅供勾勾站使用 |
 
 1. 在勾勾的 Apps Script 編輯器執行 [`checkTelegramLogin_`](../backend/apps-script/Auth.gs)。它會檢查設定格式，並將 `WEB_APP_URL` 和[專案部署網址](https://developers.google.com/apps-script/reference/script/service#getUrl())比對。若有多個部署而網址不符，請先核對「管理部署」中的專案與部署識別碼。記錄只會列出 Client ID、工作桌網址和回呼網址。這一步不會連線至 Telegram，也無法驗證密鑰是否正確。
@@ -82,6 +84,16 @@
 兩站各自保有管理權限、登入票證與工作階段。請限制兩個 Apps Script 專案的編輯權限，因為任一專案的 Client Secret 外洩都會影響兩站。若需輪替，請一併更新兩邊的指令碼屬性，再分別驗證登入。
 
 登入使用 OIDC 授權碼、PKCE S256、一次性 state 與 nonce，僅請求 openid 和 profile。[Auth.gs](../backend/apps-script/Auth.gs) 取回 Telegram 公鑰並驗證簽章、發行者、受眾、期限與 nonce，再比對驗證過的 profile.id。登入視窗若未自動關閉，可在成功頁按「返回工作桌」，由發起登入的原分頁交換一次性票證。工作階段只存在分頁記憶體，最長一小時，Apps Script 快取清空可能提早失效。登出或重新整理後需再登入。撤權時移除允許名單中的 ID，下一次管理請求將被拒絕。
+
+#### 新委託的 Telegram 通知
+
+先讓收件人與這隻 Bot 開始私人對話，再設定本站通知名單。不要複製其他站的名單。共用 Token 讓兩個專案都能以這隻 Bot 傳訊，若輪替需同步更新兩站。網站管理員權限不會自動訂閱通知。要撤銷通知就從本站通知名單移除該 ID。
+
+[checkRequestNotifications_](../backend/apps-script/Notifications.gs) 可確認 Bot 身分、有效收件人數和最近一筆同意通知的新件結果，不會發訊息。若編輯器選單略過底線結尾的私人函式，在未部署的編輯草稿暫時加上 `function verifyGouGouTelegramInEditor() { checkRequestNotifications_(); }`，執行並查看紀錄。完成後移除暫用函式再儲存，切勿將暫用入口部署為 Web App。實測時先核對名單，再用標明測試用途的委託和收件編號末六碼比對結果。
+
+新表單勾選資料用途後會同時送出 `consent` 和 `telegramConsent`。舊表單的來信照常收件，不傳 Telegram。新件寫入試算表後才送出純文字、編號、暱稱、聯絡方式、需求和工作桌連結。附圖使用 [sendDocument](https://core.telegram.org/bots/api#senddocument) 上傳已驗證的原始檔案，無須分享 Drive 連結。說明超過 1024 字元時先用 [sendMessage](https://core.telegram.org/bots/api#sendmessage) 傳完整文字，再靜音附圖。
+
+私人 `Requests` 的 `notification.status` 記錄 Telegram 回覆。全部確認為 `sent`，部分確認為 `partial`，明確拒絕為 `failed`，連線或回覆不明為 `unknown`，未完成回寫為 `pending`，設定不完整為 `unconfigured`，舊版未同意為 `skipped`。失敗不會撤銷收件。相同編號重送、修改案件狀態或變更名單都不會補發。遇到不明結果時先核對私人信箱和對話，避免重複傳送。
 
 ### 4. 網站與作品發布
 
@@ -100,8 +112,8 @@ GitHub Pages 使用自訂網域 `gougou.kanta.works` 和 HTTPS。Actions 的 `SI
 
 **收件。** 按「開放委託」或「暫停接單」直接更新試算表。訪客開啟、切回頁面及顯示期間每分鐘查狀態，送出時再由服務端核對。兩個管理員同時修改會檢查版本。收件欄位為暱稱、聯絡方式、需求、同意欄，以及選填的一張 JPG、PNG 或 WebP，最大 5 MiB。防濫用預設每十分鐘同一聯絡方式 3 次、全站 20 次，每 24 小時 80 次新投遞嘗試。這是防濫用限制，非接案名額。重試已成功的相同內容會取回原編號。
 
-**信箱。** 列表顯示摘要。打開單件才讀取聯絡方式與私人圖片。更新「待查看、洽談中、已接案、已婉拒」只影響內部紀錄。請用委託人留下的方式回覆。沒有自動傳訊、付款或公開進度功能。
+**信箱。** 列表顯示摘要。打開單件才讀取聯絡方式與私人圖片。更新「待查看、洽談中、已接案、已婉拒」只影響內部紀錄。請用委託人留下的方式回覆。收件通知只給指定管理員，不會自動回覆委託人。
 
 **作品。** 新增或修改時先存草稿，點「儲存並發布」並確認後才進入 GitHub 流程。每次只發布一件。上線後保留穩定網址，發生衝突時先更新清單。一般作品下架會從下一版展示清單及網站移除，舊 Git 歷史仍會保留。下架後開啟私人草稿，等預覽載入即可按「儲存並發布」，不需重新選圖。若另有未發布的編輯，下架會保留已存的草稿版本。封面 `wave` 的輪廓與版位綁定原圖，只能在工作桌改文字和排序。
 
-**清理。** 每日清理只將超過 24 小時、公開版與草稿均未引用且符合本站命名規則的暫存圖移至垃圾桶。已收件的附件與聯絡資料不會自動刪除。收到刪除要求時，由資料持有人核對對方身分與編號，再依保存政策處理該筆紀錄、關聯檔案、備份與垃圾桶。暫停收件不會自動刪除來信。
+**清理。** 每日清理只將超過 24 小時、公開版與草稿均未引用且符合本站命名規則的暫存圖移至垃圾桶。已收件的附件與聯絡資料不會自動刪除。收到刪除要求時，由資料持有人核對對方身分與編號，再依保存政策處理該筆紀錄、關聯檔案、管理員收到的 Telegram 訊息與附件、備份與垃圾桶。暫停收件不會自動刪除來信。

@@ -2,7 +2,7 @@
 
 [瀏覽作品](https://gougou.kanta.works/) · [關於勾勾](https://gougou.kanta.works/about/) · [委託資訊](https://gougou.kanta.works/commission/)
 
-勾勾的個人插畫作品集。以 Astro 7、TypeScript 和 Markdown 產生靜態網站，使用 npm 和 GitHub Pages 的建置流程。作品與作者介紹均為靜態內容。管理頁使用獨立的 Google Apps Script 驗證 Telegram 登入，首版暫停委託收件。
+勾勾的個人插畫作品集。以 Astro 7、TypeScript 和 Markdown 產生靜態網站，使用 npm 和 GitHub Pages 的建置流程。作品與作者介紹均為靜態內容。管理頁使用獨立的 Google Apps Script 驗證 Telegram 登入、發布作品和管理委託。訪客同意後，新委託可透過 Telegram 私訊指定管理員。設定方式見[啟用與維護](docs/operations.md)。
 
 ## 本機開發
 

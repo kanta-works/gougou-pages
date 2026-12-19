@@ -201,6 +201,7 @@ function enableRequest(form: HTMLFormElement) {
       const { receipt } = await api<{ receipt: string }>('requests.submit', {
         ...data,
         consent: consent.checked,
+        telegramConsent: consent.checked,
         website: find<HTMLInputElement>('#website').value,
         ...(attachment ? { image: attachment } : {}),
       });
