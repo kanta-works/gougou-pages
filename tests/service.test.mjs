@@ -19,6 +19,10 @@ function sheet() {
   const rows = [];
   return {
     getLastRow: () => rows.length,
+    deleteRow(r) {
+      assert(Number.isInteger(r) && r > 1 && r <= rows.length);
+      rows.splice(r - 1, 1);
+    },
     getMaxRows: () => 1000,
     setFrozenRows: () => {},
     getRange(r, c, n = 1, m = 1) {
@@ -67,7 +71,7 @@ function service({ initialize = true } = {}) {
     const item = {
       getId: () => id,
       getName: () => name,
-      getMimeType: () => item.mimeType,
+      getMimeType: () => item.mimeType ?? blob?.getContentType(),
       moveTo: (to) => {
         item.parent = to;
       },
@@ -259,6 +263,7 @@ test('公開 API 不讀取訂單、私稿和管理設定，拒絕偽造身分與
   assert.deepEqual(call('commission.status', {}, '').data, { open: false, revision: 0 });
   for (const action of [
     'admin.requests.list',
+    'admin.requests.delete',
     'admin.works.list',
     'admin.works.image',
     'admin.works.save',
@@ -630,4 +635,46 @@ test('私圖遭變更時拒絕下架，不把錯圖留在草稿', async () => {
   );
   assert.deepEqual(context.readRow_('Works', input.id), before);
   assert.equal(jobs.length, 1);
+});
+
+test('實際資料表按編號刪除中間列，位移後仍能刪對下一筆，保留表頭與其他附件', () => {
+  const { context, tables, items, props, call } = service();
+  assert(call('admin.commission.set', { open: true, revision: 0 }).ok);
+  const entries = Array.from({ length: 3 }, (_, i) => {
+    const payload = {
+      requestId: randomUUID(),
+      consent: true,
+      name: '測試' + i,
+      contact: 'local-' + i + '@example.invalid',
+      details: '請核對附件',
+      image,
+    };
+    const { receipt } = call('requests.submit', payload, '').data;
+    const file = items.get(context.readRow_('Requests', receipt).image.id);
+    return { payload, file, ref: { receipt, revision: 1 } };
+  });
+  const sheet = tables.get('Requests');
+  assert.equal(sheet.getLastRow(), 4);
+  const [first, second, third] = entries;
+  for (const entry of [second, third, first]) {
+    const count = sheet.getLastRow();
+    assert.deepEqual(call('admin.requests.delete', entry.ref).data, {
+      deleted: true,
+      attachmentTrashed: true,
+    });
+    assert(entry.file.trashed);
+    assert.equal(sheet.getLastRow(), count - 1);
+    assert.equal(sheet.getRange(1, 1).getValue(), 'key');
+    assert.equal(context.readRow_('Requests', entry.ref.receipt), null);
+    assert.equal(call('requests.submit', entry.payload, '').error.code, 'CONFLICT');
+    assert.equal(call('admin.requests.delete', entry.ref).error.code, 'NOT_FOUND');
+    assert.equal(call('admin.requests.list').data.requests.length, count - 2);
+    if (entry !== first) {
+      assert.equal(first.file.trashed, false);
+      assert.deepEqual(call('admin.requests.get', first.ref).data.image, image);
+    }
+  }
+  assert.equal(call('commission.status').data.open, true);
+  assert.equal(items.get(props.REQUESTS_FOLDER_ID).trashed, false);
+  assert.equal(sheet.getLastRow(), 1);
 });

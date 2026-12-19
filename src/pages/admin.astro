@@ -169,11 +169,39 @@ const cover = originals.find((work) => work.id === site.cover);
           <option>已婉拒</option>
         </select>
       </label>
-      <button id="update" class="primary">
-        儲存狀態
-      </button>
+      <div class="request-actions">
+        <button type="button" id="delete-request" class="link">
+          刪除委託
+        </button>
+        <button type="button" id="update" class="primary">
+          儲存狀態
+        </button>
+      </div>
       <small>更改狀態只供內部記錄，請另行回覆委託人。</small>
     </article>
+    <section id="delete-confirmation" aria-labelledby="delete-question" hidden>
+      <h3 id="delete-question">確定要刪除這筆委託嗎？</h3>
+      <p id="delete-warning">
+        刪除後無法在工作桌復原。
+        <span id="delete-attachment" hidden>
+          參考圖會一併移到 Google Drive 垃圾桶。
+        </span>
+        已送出的 Telegram 訊息不會撤回。
+      </p>
+      <div class="request-actions">
+        <button
+          type="button"
+          id="cancel-delete"
+          class="link"
+          aria-describedby="delete-question delete-warning"
+        >
+          取消
+        </button>
+        <button type="button" id="confirm-delete" class="primary">
+          確認刪除
+        </button>
+      </div>
+    </section>
     <p id="detail-message" role="status"></p>
   </dialog>
 </BaseLayout>

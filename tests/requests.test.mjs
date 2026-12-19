@@ -116,6 +116,12 @@ function setup(settings = {}) {
       tables[table].set(key, JSON.parse(JSON.stringify(data)));
       hooks.after?.(table);
     },
+    deleteRequestRow_(receipt) {
+      assert(locked, '刪除委託須持鎖');
+      hooks.beforeDelete?.(receipt);
+      assert(tables.Requests.delete(receipt), '只能刪除存在的委託');
+      hooks.afterDelete?.(receipt);
+    },
     requireAdmin_(token) {
       app.requireValue_(token === 'valid', '請先登入。', 'AUTH');
       return { id: '100', expiresAt: Date.now() + 60000 };
@@ -191,7 +197,13 @@ test('預設關閉，未登入不能管理。開關和案件狀態都有版本�
   const { call, set, submit, admin } = setup();
   assert.deepEqual(call('commission.status'), { open: false, revision: 0 });
   assert.throws(() => submit(letter()), /CLOSED/);
-  for (const action of ['commission.set', 'requests.list', 'requests.get', 'requests.update'])
+  for (const action of [
+    'commission.set',
+    'requests.list',
+    'requests.get',
+    'requests.update',
+    'requests.delete',
+  ])
     assert.throws(() => call('admin.' + action, { open: true, revision: 0 }), /AUTH/);
   assert.throws(() => set('true', 0), /VALIDATION/);
   assert.deepEqual(set(true, 0), { open: true, revision: 1 });
@@ -347,6 +359,214 @@ test('防濫用計入聯絡方式和整體流量，回執重查不耗新件額�
   for (let i = 0; i < 17; i++) submit(letter({ contact: i + '@example.com' }));
   assert.throws(() => submit(letter({ contact: 'another@example.com' })), /RATE_LIMIT/);
   assert.equal(tables.Requests.size, 20);
+});
+
+test('刪除委託只清除指定的資料與參考圖，保留最小操作紀錄，重送不會復活或再發通知', () => {
+  const { admin, set, submit, files, tables, sent } = setupTelegram();
+  set(true, 0);
+  const draft = letter({ image, telegramConsent: true });
+  const { receipt } = submit(draft);
+  const other = submit(letter({ image, name: '另一位' }));
+  const { image: attachment, fingerprint } = tables.Requests.get(receipt);
+  const otherRecord = structuredClone(tables.Requests.get(other.receipt));
+  const target = { receipt, revision: 1 };
+  for (const extra of [{ image: otherRecord.image }, { fileId: otherRecord.image.id }])
+    assert.throws(() => admin('requests.delete', { ...target, ...extra }), /VALIDATION/);
+  assert([...files.values()].every((file) => !file.trashed));
+  assert.deepEqual(admin('requests.delete', target), { deleted: true, attachmentTrashed: true });
+  assert.equal(tables.Requests.has(receipt), false);
+  assert(files.get(attachment.id).trashed);
+  assert.throws(() => admin('requests.get', target), /NOT_FOUND/);
+  assert.throws(() => admin('requests.update', { ...target, status: '洽談中' }), /NOT_FOUND/);
+  assert.throws(() => admin('requests.delete', target), /NOT_FOUND/);
+  assert.throws(() => submit(draft), /CONFLICT/);
+  assert.throws(() => submit({ ...draft, details: '修改後重投' }), /CONFLICT/);
+  assert.equal(sent.length, 1);
+  assert.equal(files.size, 2);
+  assert.deepEqual(tables.Requests.get(other.receipt), otherRecord);
+  assert.deepEqual(admin('requests.get', other).image, image);
+  assert.deepEqual(
+    admin('requests.list').requests.map((r) => r.receipt),
+    [other.receipt],
+  );
+  const events = [...tables.History.values()].filter(
+    (entry) => entry.action === 'admin.requests.delete',
+  );
+  assert.equal(events.length, 1);
+  assert.equal(events[0].actor, '100');
+  assert.equal(events[0].status, 'deleted');
+  const history = JSON.stringify([...tables.History]);
+  for (const privateValue of [
+    receipt,
+    draft.requestId,
+    draft.name.trim(),
+    draft.contact,
+    draft.details,
+    fingerprint,
+    attachment.id,
+    attachment.name,
+    attachment.hash,
+    image.data,
+    botToken,
+  ])
+    assert(!history.includes(privateValue));
+});
+
+test('同編號的第二次上傳先完成又被刪除時，較慢的投件不會恢復來信或留下暫存圖', () => {
+  const { admin, set, submit, files, hooks, tables, sent } = setupTelegram();
+  set(true, 0);
+  const data = letter({ image, telegramConsent: true });
+  hooks.upload = () => {
+    const { receipt } = submit(data);
+    admin('requests.delete', { receipt, revision: 1 });
+  };
+  assert.throws(() => submit(data), /CONFLICT/);
+  assert.equal(tables.Requests.size, 0);
+  assert.equal(files.size, 2);
+  assert([...files.values()].every((file) => file.trashed));
+  assert.equal(sent.length, 1);
+});
+
+test('未登入、格式錯誤或過期版本無法刪除委託，更新後需用最新版本', () => {
+  const { call, admin, set, submit, files, tables } = setup();
+  set(true, 0);
+  const { receipt } = submit(letter({ image }));
+  const stale = { receipt, revision: 1 };
+  assert.throws(() => call('admin.requests.delete', stale, 'expired'), /AUTH/);
+  assert.throws(() => admin('requests.delete', { ...stale, receipt: 'bad' }), /VALIDATION/);
+  const { revision } = admin('requests.update', { ...stale, status: '已接案' });
+  assert.throws(() => admin('requests.delete', stale), /CONFLICT/);
+  assert.throws(() => admin('requests.delete', { receipt }), /CONFLICT|VALIDATION/);
+  assert.throws(
+    () => admin('requests.delete', { receipt, revision: String(revision) }),
+    /CONFLICT|VALIDATION/,
+  );
+  assert.equal([...files.values()][0].trashed, false);
+  assert.equal(admin('requests.get', stale).status, '已接案');
+  assert.equal(tables.Requests.size, 1);
+  assert.equal(admin('requests.delete', { receipt, revision }).attachmentTrashed, true);
+});
+
+test('無圖的舊件也能在關單時刪除，不會清空其他委託的附件', () => {
+  const { set, admin, submit, tables, files } = setup();
+  set(true, 0);
+  const { receipt } = submit(letter());
+  const legacy = tables.Requests.get(receipt);
+  delete legacy.notification;
+  delete legacy.telegramConsent;
+  const other = submit(letter({ image }));
+  set(false, 1);
+  assert.deepEqual(admin('requests.delete', { receipt, revision: 1 }), {
+    deleted: true,
+    attachmentTrashed: false,
+  });
+  assert.equal(tables.Requests.has(receipt), false);
+  assert.equal([...files.values()][0].trashed, false);
+  assert.deepEqual(admin('requests.get', other).image, image);
+});
+
+test('附件分享、目錄、檔名、類型、內容或收件歸屬不符時不刪檔也不刪信', () => {
+  const { admin, set, submit, tables, files } = setup();
+  set(true, 0);
+  const { receipt } = submit(letter({ image }));
+  const other = submit(letter({ image }));
+  const record = tables.Requests.get(receipt);
+  const file = files.get(record.image.id);
+  const checkRefusal = () => {
+    assert.throws(
+      () => admin('requests.delete', { receipt, revision: 1 }),
+      /CONFIG|VALIDATION|CONFLICT/,
+    );
+    assert.equal(tables.Requests.size, 2);
+    assert([...files.values()].every((f) => !f.trashed));
+  };
+  for (const changed of [
+    { shared: true },
+    { getEditors: () => [{}] },
+    { getViewers: () => [{}] },
+    { parent: { getId: () => 'works' } },
+    { getName: () => 'other.png' },
+    { getMimeType: () => 'image/webp' },
+    { blob: { getBytes: () => [1, 2] } },
+  ]) {
+    const original = { ...file };
+    Object.assign(file, changed);
+    checkRefusal();
+    Object.assign(file, original);
+  }
+  // 兩個附件的位元組、類型和摘要都一樣，仍須核對檔名中的收件編號。
+  const otherRecord = tables.Requests.get(other.receipt);
+  const ownImage = record.image;
+  record.image = structuredClone(otherRecord.image);
+  checkRefusal();
+  // 目標本身仍符合全部檢查，另一筆卻指向同一檔案，不得刪除共用檔。
+  record.image = ownImage;
+  otherRecord.image.id = ownImage.id;
+  checkRefusal();
+});
+
+test('Drive 或試算表刪除失敗時，原委託和圖片仍可讀取，再試只刪同一筆', () => {
+  for (const stage of ['drive', 'unconfirmed', 'sheet']) {
+    const { admin, set, submit, tables, files, hooks } = setup();
+    set(true, 0);
+    const { receipt } = submit(letter({ image }));
+    const file = files.get(tables.Requests.get(receipt).image.id);
+    const original = file.setTrashed;
+    const fail = () => {
+      throw new Error('寫入中斷');
+    };
+    if (stage === 'drive') file.setTrashed = fail;
+    else if (stage === 'unconfirmed') file.setTrashed = () => {};
+    else hooks.beforeDelete = fail;
+    const target = { receipt, revision: 1 };
+    assert.throws(() => admin('requests.delete', target), /SERVER/);
+    assert.equal(file.trashed, false);
+    assert.deepEqual(admin('requests.get', target).image, image);
+    file.setTrashed = original;
+    delete hooks.beforeDelete;
+    assert.deepEqual(admin('requests.delete', target), { deleted: true, attachmentTrashed: true });
+    assert.equal(tables.Requests.size, 0);
+    assert(file.trashed);
+  }
+});
+
+test('資料列已移除才斷線時，核對結果後不再刪列或復原已移除的附件', () => {
+  const { admin, set, submit, tables, files, hooks } = setup();
+  set(true, 0);
+  const { receipt } = submit(letter({ image }));
+  const file = files.get(tables.Requests.get(receipt).image.id);
+  const other = submit(letter({ image }));
+  let attempts = 0;
+  hooks.beforeDelete = () => attempts++;
+  hooks.afterDelete = () => {
+    throw new Error('刪除後回應中斷');
+  };
+  assert.deepEqual(admin('requests.delete', { receipt, revision: 1 }), {
+    deleted: true,
+    attachmentTrashed: true,
+  });
+  assert.equal(attempts, 1);
+  assert(file.trashed);
+  assert(!tables.Requests.has(receipt));
+  assert.deepEqual(admin('requests.get', other).image, image);
+});
+
+test('Telegram 回覆晚於管理員刪除時，通知結果不會重建已刪委託或再次發送', () => {
+  const { admin, set, submit, tables, files, hooks, sent } = setupTelegram();
+  set(true, 0);
+  const data = letter({ image, telegramConsent: true });
+  let removed;
+  hooks.fetch = () => {
+    const [receipt] = sent[0].receipts;
+    removed = admin('requests.delete', { receipt, revision: 1 });
+    throw new Error('Telegram 回應中斷');
+  };
+  const { receipt } = submit(data);
+  assert.deepEqual(removed, { deleted: true, attachmentTrashed: true });
+  assert(!tables.Requests.has(receipt));
+  assert([...files.values()][0].trashed);
+  assert.throws(() => submit(data), /CONFLICT/);
+  assert.equal(sent.length, 1);
 });
 
 test('只有新收件在寫入後通知指定管理員，不採用前台指定的收件人，重試及更新不重送', () => {

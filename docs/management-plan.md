@@ -102,6 +102,7 @@
 | 訪客 | `requests.submit` | 隨機 `requestId`、文字、選填圖片與資料用途同意。只有同時提供 `telegramConsent: true` 的新件可發送通知。成功只回收件編號。 |
 | 管理員 | `admin.commission.set` | 傳目標 `open` 和 `expectedRevision`，比對後更新版本。過期回傳衝突，重新載入。 |
 | 管理員 | `admin.requests.list/get/update` | 分頁摘要、單筆詳情、處理狀態。取圖須核對附件隸屬該委託。 |
+| 管理員 | `admin.requests.delete` | 只接受 `receipt` 和 `revision`。核對版本、檔案歸屬與內容後，將該筆附圖移到 Drive 垃圾桶並移除收件列。刪除紀錄阻擋同編號再次入件。 |
 | 管理員 | `admin.works.list/save/publish/unpublish` | 儲存完整草稿，核准特定版本再排程發布。更新時帶預期版本。 |
 | 發布流程 | `release.claim/check/result` | 專用簽章與短效任務授權。只可讀取已核准的特定作品版本、回寫該次結果。 |
 

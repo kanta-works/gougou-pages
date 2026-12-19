@@ -514,9 +514,28 @@ button:disabled {
   object-fit: contain;
   margin: 18px auto;
 }
-#update {
+.request-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   margin: 10px 0;
 }
+#delete-confirmation {
+  margin-top: 22px;
+}
+#delete-warning {
+  margin: 8px 0 20px;
+}
+#confirm-delete {
+  background: #a63717;
+}
+#confirm-delete:hover {
+  background: #812910;
+}
+#delete-request,
+#delete-question,
 #detail-message {
   color: #a63717;
 }

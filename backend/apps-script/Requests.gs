@@ -40,7 +40,7 @@ function requestAction_(action, payload, actor) {
     return { requests: requests.sort((a, b) => b.createdAt.localeCompare(a.createdAt)) };
   }
   requireValue_(
-    ['admin.requests.get', 'admin.requests.update'].includes(action),
+    ['admin.requests.get', 'admin.requests.update', 'admin.requests.delete'].includes(action),
     '未知的委託操作。',
   );
   const { receipt, status, revision } = payload;
@@ -54,6 +54,19 @@ function requestAction_(action, payload, actor) {
     return item;
   }
   if (action === 'admin.requests.get') return requestDetails_(get());
+  if (action === 'admin.requests.delete') {
+    requireValue_(
+      Object.keys(payload).every((key) => key === 'receipt' || key === 'revision') &&
+        Number.isSafeInteger(revision) &&
+        revision > 0,
+      '請使用委託編號與目前的版本刪除。',
+    );
+    return lock_(() => {
+      const current = get();
+      requireValue_(current.revision === revision, '委託狀態已更新，請重新整理。', 'CONFLICT');
+      return deleteRequest_(current, actor);
+    });
+  }
   requireValue_(['待查看', '洽談中', '已婉拒', '已接案'].includes(status), '委託狀態有誤。');
   const updated = lock_(() => {
     const current = get();
@@ -72,24 +85,85 @@ function requestSummary_(item) {
   return { receipt, name, status, createdAt, revision, hasImage: Boolean(item.image) };
 }
 
+function requestAttachment_(item) {
+  const { image, receipt } = item;
+  const file = safeFile_('requests', image.id);
+  const invalid = '附件內容已變更，請檢查私人資料夾。';
+  requireValue_(
+    file.getName() === image.name &&
+      image.name.startsWith(receipt + '.') &&
+      /^[a-f0-9]{20}\.(png|jpeg|webp)$/.test(image.name.slice(receipt.length + 1)) &&
+      file.getSize() <= 5 * 1024 * 1024 &&
+      file.getMimeType() === image.type,
+    invalid,
+  );
+  const data = Utilities.base64Encode(file.getBlob().getBytes());
+  requireValue_(digest_(data) === image.hash, invalid);
+  return { file, data };
+}
+
 function requestDetails_(item) {
   const { contact, details, updatedAt, image } = item;
   const result = { ...requestSummary_(item), contact, details, updatedAt };
-  if (image) {
-    const file = safeFile_('requests', image.id);
-    const invalid = '附件內容已變更，請檢查私人資料夾。';
-    requireValue_(
-      file.getName() === image.name &&
-        image.name.startsWith(item.receipt + '.') &&
-        file.getSize() <= 5 * 1024 * 1024 &&
-        file.getMimeType() === image.type,
-      invalid,
-    );
-    const data = Utilities.base64Encode(file.getBlob().getBytes());
-    requireValue_(digest_(data) === image.hash, invalid);
-    result.image = { type: image.type, data };
-  }
+  if (image) result.image = { type: image.type, data: requestAttachment_(item).data };
   return result;
+}
+
+// 以不含私人內容的索引攔下延遲送達的舊表單，避免刪除後被同一 requestId 重新建立。
+function requestDeletionKey_(receipt) {
+  return 'deleted:' + digest_(receipt);
+}
+
+function deleteRequestRow_(receipt) {
+  const sheet = table_('Requests');
+  const row = rowPosition_(sheet, receipt);
+  requireValue_(
+    row > 1 && sheet.getRange(row, 1).getValue() === 'k:' + receipt,
+    '找不到這筆委託。',
+    'NOT_FOUND',
+  );
+  sheet.deleteRow(row);
+}
+
+// 呼叫端已持有指令碼鎖。只接受由本站私人資料列取出的檔案，不接受前台傳入的 Drive ID。
+function deleteRequest_(item, actor) {
+  const { receipt, image } = item;
+  const rows = sheetRows_('Requests');
+  requireValue_(
+    rows.filter(({ key }) => key === receipt).length === 1 &&
+      (!image || !rows.some(({ key, data }) => key !== receipt && data.image?.id === image.id)),
+    '委託編號或附件重複，請先檢查收件資料。',
+    'CONFLICT',
+  );
+  const file = image && requestAttachment_(item).file;
+  const key = requestDeletionKey_(receipt);
+  const log = { action: 'admin.requests.delete', actor: actor.id, at: new Date().toISOString() };
+  // 先持久化防重送索引。若尚未刪除資料列，原收件編號仍以 Requests 內容為準。
+  writeRow_('History', key, { ...log, status: 'started' });
+  flushStorage_();
+  try {
+    if (file) {
+      file.setTrashed(true);
+      requireValue_(DriveApp.getFileById(image.id).isTrashed(), '參考圖尚未移至垃圾桶。');
+    }
+    deleteRequestRow_(receipt);
+    flushStorage_();
+  } catch (_) {
+    // 試算表可能已寫入才斷線。仍有同一筆委託時才復原附件，不重做刪列。
+    const remaining = readRow_('Requests', receipt);
+    if (remaining) {
+      if (file && remaining.image?.id === image.id && file.isTrashed()) file.setTrashed(false);
+      requireValue_(false, '刪除未完成，請重新整理信箱後再試。', 'SERVER');
+    }
+  }
+  try {
+    writeRow_('History', key, { ...log, status: 'deleted' });
+    flushStorage_();
+  } catch (_) {
+    // 初始索引仍在，勿因操作紀錄未更新而引導重複刪除。
+    console.warn('委託已刪除，操作紀錄尚未更新。');
+  }
+  return { deleted: true, attachmentTrashed: Boolean(file) };
 }
 
 // 只保存每日總量和最近十分鐘的聯絡方式摘要。ScriptLock 內計入上傳嘗試，
@@ -157,6 +231,11 @@ function submitRequest_(payload) {
       requireValue_(existing.fingerprint === fingerprint, '這個編號已收到其他內容。', 'CONFLICT');
       return null;
     }
+    requireValue_(
+      !readRow_('History', requestDeletionKey_(receipt)),
+      '此收件編號已失效。',
+      'CONFLICT',
+    );
     const state = commissionStatus_();
     requireValue_(
       state.open && (expected === undefined || expected === state.revision),
