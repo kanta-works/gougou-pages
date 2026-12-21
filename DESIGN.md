@@ -21,7 +21,7 @@
 
 紙面 `#fff8e9`、主黃 `#ffcf2a`、深咖 `#502513`、橘紅 `#fa5934`。看大圖時背景改為深褐 `#281712`，呈現完整的展示圖、作品名和順序。內文使用系統繁中字體。
 
-標題和操作使用 [源泉圓體 GenSenRounded2 TW Heavy v2.100](https://github.com/ButTaiwan/gensen-font/releases/tag/v2.100)。本機以 FontTools 取出目前網站使用的漢字，轉成自託管的 WOFF2。原始字型的 [SIL Open Font License 1.1](public/fonts/SIL_Open_Font_License_1.1.txt) 隨站點提供。新增標題時，子集外的字會回退到系統字體。
+標題、操作和頁尾版權宣告使用 [源泉圓體 GenSenRounded2 TW Heavy v2.100](https://github.com/ButTaiwan/gensen-font/releases/tag/v2.100)。本機以 FontTools 取出網站使用的漢字、英文字母、數字、標點和 ©，轉成自託管的 WOFF2。原始字型的 [SIL Open Font License 1.1](public/fonts/SIL_Open_Font_License_1.1.txt) 隨站點提供。新增標題時，子集外的字會回退到系統字體。
 
 ## 動態設計
 

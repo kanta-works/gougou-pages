@@ -73,7 +73,7 @@ npm run preview
 
 首頁[字標](src/assets/gougou.webp)取自「勾勾字.png」，只去掉四周透明留白，再由 Astro 產生不同尺寸。工作桌沿用 [gougou.svg](public/images/gougou.svg)。
 
-[頁尾](src/components/Footer.astro)使用勾勾提供的[像素動畫](public/images/gougou-pixel.gif)。滑鼠移入或鍵盤聚焦「回到頂端」時播放，觸控螢幕直接播放。關閉動畫或偏好減少動態時，顯示[第一格](public/images/gougou-pixel.png)。更換 GIF 時請一併更新靜態圖。
+[頁尾](src/components/Footer.astro)「回到頂端」旁的[像素勾勾](public/images/gougou-pixel.gif)會自動循環播放。關閉動畫或偏好減少動態時，顯示[第一格](public/images/gougou-pixel.png)。更換 GIF 時請一併更新靜態圖。
 
 ## 以原始檔管理作品
 

@@ -267,8 +267,9 @@ const pup = 'images/gougou-pixel';
 assert(footer.includes('href="#top"') && footer.includes('回到頂端'));
 for (const ext of ['gif', 'png']) assert(footer.includes(base.pathname + pup + '.' + ext));
 const animation = sharp(path.join(root, pup + '.gif'));
-const { width, height, pages } = await animation.metadata();
+const { width, height, pages, loop } = await animation.metadata();
 assert(pages > 1 && width * 4 === height * 3, 'Expected an animated 3:4 footer image.');
+assert.equal(loop, 0, 'The footer GIF must loop indefinitely.');
 const onPaper = (image) => image.flatten({ background: '#fff8e9' }).raw().toBuffer();
 const still = await onPaper(sharp(path.join(root, pup + '.png')));
 assert(
