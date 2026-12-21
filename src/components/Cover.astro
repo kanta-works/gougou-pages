@@ -1,5 +1,6 @@
 ---
-import { home, workUrl } from '../data/site';
+import { Image } from 'astro:assets';
+import wordmark from '../assets/gougou.webp';
 import type { Work } from '../data/works';
 import WaveSticker from './WaveSticker.astro';
 
@@ -17,12 +18,16 @@ const { work } = Astro.props;
   </svg>
   <div class:list={['stage', { solo: !work }]}>
     <h1>
-      <img
+      <Image
         class="word"
-        src={home + 'images/gougou.svg'}
-        alt="gougou"
-        width="823"
-        height="436"
+        src={wordmark}
+        lang="ja"
+        alt="ケモノ ゴウゴウくん"
+        width={800}
+        widths={[400, 800, 1200, 1600]}
+        sizes="(max-width: 560px) 72vw, (max-width: 1580px) 48vw, 758px"
+        quality={92}
+        loading="eager"
         fetchpriority="high"
       />
       <span class="subtitle">
@@ -33,21 +38,21 @@ const { work } = Astro.props;
       </span>
     </h1>
     {work && (
-      <a href={workUrl(work.id)} id="cover-art" aria-label={'放大作品，' + work.data.title}>
+      <div id="cover-art" role="img" aria-label={work.data.imageAlt}>
         <div class="cutout">
           {work.id === 'wave' ? (
             <WaveSticker image={work.data.image} />
           ) : (
             <img
               class="alternate"
-              alt={work.data.imageAlt}
+              alt=""
               src={work.data.image.src}
               width={work.data.image.width}
               height={work.data.image.height}
             />
           )}
         </div>
-      </a>
+      </div>
     )}
     <button type="button" id="motion-toggle" aria-label="關閉動畫" aria-pressed="false" hidden>
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -133,15 +138,16 @@ const { work } = Astro.props;
   }
   .word {
     position: absolute;
-    width: 52.7%;
-    left: 2.1%;
-    top: 6.4%;
+    width: 48%;
+    left: 4%;
+    top: 4.5%;
+    rotate: -8deg;
   }
   .subtitle {
     position: absolute;
     display: inline-block;
-    top: 62%;
-    left: 15.8%;
+    top: 66%;
+    left: 14.5%;
     font: 900 4.18cqw/1.22 var(--display);
     letter-spacing: 0.08em;
     white-space: nowrap;
@@ -160,7 +166,6 @@ const { work } = Astro.props;
     top: -7.4%;
     left: 49.1%;
     width: 42.7%;
-    cursor: zoom-in;
     border-radius: 50%;
   }
   .cutout {
@@ -226,8 +231,8 @@ const { work } = Astro.props;
   }
   .twinkle.left {
     width: 4.4%;
-    left: 44.7%;
-    top: 50%;
+    left: 43.2%;
+    top: 62%;
   }
   .twinkle.right {
     width: 6.4%;
@@ -245,6 +250,9 @@ const { work } = Astro.props;
   }
   .solo .heart {
     left: 76%;
+  }
+  .solo .twinkle.left {
+    left: 9%;
   }
   .solo .rays {
     display: none;
@@ -272,14 +280,14 @@ const { work } = Astro.props;
       aspect-ratio: 100 / 111;
     }
     .word {
-      width: 78%;
-      left: 2.7%;
-      top: 2.4%;
+      width: 72%;
+      left: 5%;
+      top: 2.7%;
     }
     .subtitle {
       font-size: 5.82cqw;
-      left: 21.5%;
-      top: 32.3%;
+      left: 18.5%;
+      top: 34.6%;
     }
     #cover-art {
       width: 67%;
@@ -328,7 +336,7 @@ const { work } = Astro.props;
       transform: translateX(5%);
     }
     .solo .subtitle {
-      top: 58%;
+      top: 63%;
     }
     .solo .heart {
       left: 88%;

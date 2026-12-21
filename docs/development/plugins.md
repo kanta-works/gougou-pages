@@ -5,7 +5,7 @@
 | 工作 | 工具 | 這個專案的用法 |
 | --- | --- | --- |
 | 看方向 | [Product Design](https://github.com/openai/plugins/tree/main/plugins/product-design) | 先讀 PRODUCT.md、DESIGN.md 和素材規格。比較封面構圖或圖格裁切時，一次只改一項。需要複查現有畫面時，使用 audit 或 design-qa。 |
-| 版面與視覺 | Frontend Design、ImageGen、原生 SVG 與 PNG | 插畫直接讀作者原圖。封面先試構圖，再用原畫配上 SVG 字標和輪廓。大圖保留完整比例與手寫贈字。 |
+| 版面與視覺 | Frontend Design、ImageGen、Astro 圖片處理 | 封面使用作者的插畫與日文字標，貼紙輪廓用 SVG 描繪。大圖保留完整比例與手寫贈字。 |
 | 實作與驗收 | [Build Web Apps](https://github.com/openai/plugins/tree/main/plugins/build-web-apps)、Browser | 用 frontend-testing-debugging 看實際渲染與操作。正式站以 Astro 建置，使用原生 DOM 事件和 CSS 動畫。 |
 
 ## 專案設定
@@ -16,4 +16,4 @@
 
 ## 暫時用不到的工具
 
-現有輸入為 JPG 與文字對話，還沒有 Figma 元件庫或設計交接需求。只有頁尾彩蛋用到四格踏步，CSS 和透明圖條足以呈現。Figma、Game Studio、Remotion 與行銷圖製作工具等有對應工作再加。這次也不需要登入私人雲端硬碟、串接 GitHub 寫入或設定後端。
+目前沒有 Figma 元件庫或設計交接需求。頁尾像素動畫直接使用作者提供的透明 GIF，靜態版取第一格。Figma、Game Studio、Remotion 與行銷圖製作工具等有對應工作再加。這次也不需要登入私人雲端硬碟、串接 GitHub 寫入或設定後端。

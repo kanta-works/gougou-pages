@@ -32,7 +32,6 @@ export function enableGallery() {
   }));
   const art = [...document.querySelectorAll<HTMLAnchorElement>('#gallery a')];
   const title = viewer.querySelector<HTMLElement>('#view-title')!;
-  const cover = document.querySelector<HTMLAnchorElement>('#cover-art');
   const image = viewer.querySelector<HTMLImageElement>('#full')!;
   const number = viewer.querySelector<HTMLElement>('#number')!;
   const description = viewer.querySelector<HTMLElement>('#description')!;
@@ -73,7 +72,6 @@ export function enableGallery() {
   // One history entry per viewing session. Moving between works updates the
   // shareable URL without making the visitor back through every picture.
   const links = [...panels.map((panel) => panel.link), ...art, ...steps];
-  if (cover) links.push(cover);
   for (const link of links) {
     if (!link.dataset.step) link.setAttribute('aria-haspopup', 'dialog');
     link.addEventListener('click', (event) => {

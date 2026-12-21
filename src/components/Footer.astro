@@ -13,7 +13,10 @@ import { home, taipeiYear } from '../data/site';
     <span
       class="pup"
       aria-hidden="true"
-      style={{ backgroundImage: 'url(' + home + 'images/street/walk-pixel.png)' }}
+      style={{
+        '--still': `url(${home}images/gougou-pixel.png)`,
+        '--animated': `url(${home}images/gougou-pixel.gif)`,
+      }}
     ></span>
     回到頂端
     <Icon name="arrow" />
@@ -63,10 +66,22 @@ import { home, taipeiYear } from '../data/site';
     transform: rotate(-90deg);
   }
   .pup {
-    width: clamp(38px, 4vw, 56px);
-    aspect-ratio: 1;
-    background-size: 400% 100%;
-    image-rendering: pixelated;
+    width: clamp(63px, 6vw, 84px);
+    aspect-ratio: 3 / 4;
+    background: var(--still) center / contain no-repeat;
+  }
+  @media (min-resolution: 2dppx) {
+    .pup {
+      image-rendering: pixelated;
+    }
+  }
+  :global(html[data-motion='on']) a:is(:hover, :focus-visible) .pup {
+    background-image: var(--animated);
+  }
+  @media (hover: none) {
+    :global(html[data-motion='on']) .pup {
+      background-image: var(--animated);
+    }
   }
   @media (max-width: 560px) {
     footer {
@@ -77,16 +92,6 @@ import { home, taipeiYear } from '../data/site';
     }
     small {
       font-size: clamp(11px, 3.45vw, 13px);
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    :global(html[data-motion='on']) a:is(:hover, :focus-visible) .pup {
-      animation: step 0.56s steps(4) 3;
-    }
-    @keyframes step {
-      to {
-        background-position-x: calc(400% / 3);
-      }
     }
   }
 </style>

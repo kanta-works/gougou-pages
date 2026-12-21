@@ -69,27 +69,29 @@ npm run preview
 
 ## 封面、作者肖像和頁尾
 
-[site.ts](src/data/site.ts) 中的 `cover` 使用揮手的 `wave`，`portrait` 使用坐姿的 `rest`。兩者只會從可見作品中取圖。換封面時另見[貼紙輪廓與版位說明](DESIGN.md)。
+[site.ts](src/data/site.ts) 指定首頁封面 `wave` 和作者肖像 `rest`。[getPortfolio](src/data/works.ts) 先排除草稿，再把這兩張圖留給各自的版位。工作桌仍可管理它們，公開作品集、大圖切換與獨立作品頁則使用其餘作品。換封面時另見[貼紙輪廓與版位說明](DESIGN.md)。
 
-頁尾的暫用小狗取自 [walk-pixel.png](public/images/street/walk-pixel.png)。目前是 224 × 56 px 透明 PNG，四格等寬、無間距。換成勾勾畫的版本時，將四張腳底對齊的正方形影格橫排，直接替換檔案即可。[Footer.astro](src/components/Footer.astro) 在滑鼠移入或鍵盤聚焦時播放三輪。另見[給勾勾的交圖參考](docs/artist-brief.md)。
+首頁[字標](src/assets/gougou.webp)取自「勾勾字.png」，只去掉四周透明留白，再由 Astro 產生不同尺寸。工作桌沿用 [gougou.svg](public/images/gougou.svg)。
+
+[頁尾](src/components/Footer.astro)使用勾勾提供的[像素動畫](public/images/gougou-pixel.gif)。滑鼠移入或鍵盤聚焦「回到頂端」時播放，觸控螢幕直接播放。關閉動畫或偏好減少動態時，顯示[第一格](public/images/gougou-pixel.png)。更換 GIF 時請一併更新靜態圖。
 
 ## 以原始檔管理作品
 
 啟用工作桌後，作品請從管理頁更新，避免直接修改檔案造成試算表和網站的公開版本不一致。以下用於初始整理。
 
-每件作品對應一份 Markdown 和一張展示用 WebP。以 [wave.md](src/content/works/wave.md) 為例。
+每件作品對應一份 Markdown 和一張展示用 WebP。以 [pizza.md](src/content/works/pizza.md) 為例。
 
 ```yaml
 ---
-title: '揮揮手'
-image: '../../assets/works/wave.webp'
-imageAlt: '金黃色小狗繫著紅領巾，抬起手和腳，露出心形肉球。'
-order: 9
+title: '披薩與汽水'
+image: '../../assets/works/pizza.webp'
+imageAlt: '戴紅色遮陽帽的虎斑角色一手拿披薩、一手捧著飲料，對你眨眼。'
+order: 1
 ---
 ```
 
 1. 將要展示的圖放入 `src/assets/works/`，建議最長邊 1440px 以內，保留比例和落款。原始大圖或私稿放在版本控制之外。
-2. 在 `src/content/works/` 新增同名 Markdown。檔名用短英文和連字號，會成為作品網址的一部分，例如 `/works/wave/`。更換圖面時保留檔名就能沿用網址。
+2. 在 `src/content/works/` 新增同名 Markdown。檔名用短英文和連字號，會成為作品網址的一部分，例如 `/works/pizza/`。更換圖面時保留檔名就能沿用網址。
 3. `order` 由小到大排列，若相同則依 ID 排序。標題顯示在作品清單、大圖檢視與瀏覽器頁籤。圖格預覽可裁切，獨立作品頁保留全幅。
 4. 未展示的項目可在檔頭加上 `draft: true`。這會排除作品頁與檔頭指定的圖片，前提是其他頁面沒有另行引用。草稿開關不會從 Git 歷史或公開倉庫移除檔案。私人作品不要放入倉庫。
 5. 執行建置及檢查。首頁、單張頁、上一張和下一張會自動更新。
@@ -105,7 +107,7 @@ order: 9
 | 委託狀態與表單 | [commission.json](src/data/commission.json)、[Commission.astro](src/components/Commission.astro) |
 | 社群及開台狀態 | [SocialLinks.astro](src/components/SocialLinks.astro)、[twitch.ts](src/scripts/twitch.ts) |
 | 作者自介、頭像與站名 | [src/data/site.ts](src/data/site.ts) |
-| 導覽、插畫封面與字標 | [Navigation.astro](src/components/Navigation.astro)、[Cover.astro](src/components/Cover.astro)、[gougou.svg](public/images/gougou.svg) |
+| 導覽、插畫封面與字標 | [Navigation.astro](src/components/Navigation.astro)、[Cover.astro](src/components/Cover.astro)、[gougou.webp](src/assets/gougou.webp) |
 | 作品瀏覽與單張頁 | [Gallery.astro](src/components/Gallery.astro)、[Viewer.astro](src/components/Viewer.astro)、[src/scripts/](src/scripts/) |
 | 共用版面與樣式 | [BaseLayout.astro](src/layouts/BaseLayout.astro)、[global.css](src/styles/global.css) |
 | 建置與本機檢查 | [astro.config.mjs](astro.config.mjs)、[scripts/check-site.mjs](scripts/check-site.mjs) |

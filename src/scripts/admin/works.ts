@@ -89,7 +89,7 @@ export async function refreshWorks() {
       : '';
   if (!pending) {
     try {
-      const response = await fetch(home + 'artwork-images.json', { cache: 'no-store' });
+      const response = await fetch(home + 'admin/artwork-images.json', { cache: 'no-store' });
       if (!response.ok) throw new Error();
       const urls: Record<string, string> = await response.json();
       if (version !== key || get('desk').hidden) return;

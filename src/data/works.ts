@@ -11,6 +11,11 @@ export async function getWorks() {
     .sort((a, b) => a.data.order - b.data.order || a.id.localeCompare(b.id));
 }
 
-export function portrait(works: Work[]) {
-  return works.find(({ id }) => id === site.portrait);
+// 封面與作者肖像仍由工作桌管理，訪客只在各自的版位看見它們。
+export async function getPortfolio() {
+  const published = await getWorks();
+  const cover = published.find(({ id }) => id === site.cover);
+  const portrait = published.find(({ id }) => id === site.portrait);
+  const works = published.filter((work) => work !== cover && work !== portrait);
+  return { cover, portrait, works };
 }

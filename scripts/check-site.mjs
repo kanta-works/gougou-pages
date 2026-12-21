@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import sharp from 'sharp';
 
 const root = path.resolve(process.argv[2] ?? 'dist');
 const files = new Set(await readdir(root, { recursive: true }));
@@ -181,11 +182,16 @@ for (const [file, page] of html) {
   }
 }
 
-// A draft excluded from the page list must not leave behind a public, unlinked image.
+const managedImages = JSON.parse(
+  await readFile(path.join(root, 'admin/artwork-images.json'), 'utf8'),
+);
+const { wave: cover, rest: portrait, ...galleryImages } = managedImages;
+// Without a canonical URL, only the desk requests the full-size portrait.
 const output = [...html.values()].join('\n');
 for (const file of files) {
   if (file.startsWith('_astro/') && file.endsWith('.webp')) {
-    assert(output.includes(base.pathname + file), 'Unreferenced image in build: ' + file);
+    const url = base.pathname + file;
+    assert(output.includes(url) || url === portrait, 'Unreferenced image in build: ' + file);
   }
 }
 
@@ -232,24 +238,43 @@ assert(index.includes('data-mode="grid" aria-pressed="true"'));
 assert(index.includes('data-mode="list" aria-pressed="false"'));
 assert(index.includes('id="gallery" data-layout="grid"'));
 assert(index.includes('id="view-title"'));
-assert(index.includes(base.pathname + 'images/gougou.svg'));
+const wordmark = index.match(/<h1[^>]*>\s*<img [^>]*>/)?.[0];
+assert(wordmark?.includes('src="' + base.pathname + '_astro/gougou.'));
+assert(wordmark.includes('srcset=') && wordmark.includes('alt="ケモノ ゴウゴウくん"'));
 assert(files.has('fonts/SIL_Open_Font_License_1.1.txt'));
 assert(!output.includes('skyline.webp'), 'The city is no longer part of the cover.');
 
-const cover = index.match(/<a href="([^"]+)" id="cover-art"[^>]*>([\s\S]*?)<\/a>/);
+assert.deepEqual(
+  galleryImages,
+  artworkImages,
+  'The cover and portrait are separate from the gallery.',
+);
 if (cover) {
-  const work = cards.find((item) => item[2] === cover[1]);
-  assert(work && cover[2].includes(work[3]), 'The cover must open the matching public artwork.');
+  const sticker = index.match(/<div id="cover-art" role="img"[^>]*>([\s\S]*?)<\/div>/)?.[1];
+  assert(
+    sticker?.includes(cover),
+    'The cover should display the illustration without a work link.',
+  );
 }
-const sprite = 'images/street/walk-pixel.png';
-assert(index.includes(base.pathname + sprite));
-const png = await readFile(path.join(root, sprite));
-assert.equal(png.toString('ascii', 1, 4), 'PNG');
-assert.equal(
-  png.readUInt32BE(16),
-  4 * png.readUInt32BE(20),
-  'Walk sprite must have four equal square frames.',
+if (portrait) {
+  verifyReference(portrait, base);
+  const photo = html
+    .get('about/index.html')
+    .match(/<div class="print"[^>]*>\s*<img src="([^"]+)"/)?.[1];
+  assert(photo && index.includes('src="' + photo + '"'), 'Missing author portrait.');
+}
+const pup = 'images/gougou-pixel';
+assert(footer.includes('href="#top"') && footer.includes('回到頂端'));
+for (const ext of ['gif', 'png']) assert(footer.includes(base.pathname + pup + '.' + ext));
+const animation = sharp(path.join(root, pup + '.gif'));
+const { width, height, pages } = await animation.metadata();
+assert(pages > 1 && width * 4 === height * 3, 'Expected an animated 3:4 footer image.');
+const onPaper = (image) => image.flatten({ background: '#fff8e9' }).raw().toBuffer();
+const still = await onPaper(sharp(path.join(root, pup + '.png')));
+assert(
+  still.equals(await onPaper(animation)),
+  'The static footer image should match the first frame.',
 );
 console.log(
-  `Verified ${html.size} pages, ${cards.length} works, commissions, social links, cover, gallery controls, local links, responsive images, sprite and indexing settings.`,
+  `Verified ${html.size} pages, ${cards.length} works, commissions, social links, cover, gallery controls, local links, responsive images, footer animation and indexing settings.`,
 );

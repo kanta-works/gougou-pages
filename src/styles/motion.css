@@ -101,10 +101,10 @@
     }
 
     @media (hover: hover) {
-      #cover-art:is(:hover, :focus-visible) ~ .heart {
+      #cover-art:hover ~ .heart {
         animation: pop-heart 0.65s ease-out;
       }
-      #cover-art:is(:hover, :focus-visible) ~ .rays {
+      #cover-art:hover ~ .rays {
         animation: pop-rays 0.58s ease-out;
       }
       #gallery a:is(:hover, :focus-visible) .preview {

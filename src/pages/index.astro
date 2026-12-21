@@ -8,15 +8,12 @@ import Viewer from '../components/Viewer.astro';
 import Commission from '../components/Commission.astro';
 import About from '../components/About.astro';
 import Footer from '../components/Footer.astro';
-import { getWorks, portrait } from '../data/works';
-import { site } from '../data/site';
+import { getPortfolio } from '../data/works';
 
-const works = await getWorks();
-const profile = portrait(works);
-const cover = works.find(({ id }) => id === site.cover);
+const { cover, portrait, works } = await getPortfolio();
 ---
 
-<BaseLayout image={cover?.data.image ?? profile?.data.image}>
+<BaseLayout image={cover?.data.image ?? portrait?.data.image}>
   <Navigation />
   <Cover work={cover} />
   <main id="main" class="container" aria-labelledby="gallery-title">
@@ -24,7 +21,7 @@ const cover = works.find(({ id }) => id === site.cover);
   </main>
   <Footer />
   <dialog id="about" aria-labelledby="about-title">
-    <About portrait={profile} />
+    <About portrait={portrait} />
   </dialog>
   <dialog id="commission" aria-labelledby="commission-title">
     <Commission />

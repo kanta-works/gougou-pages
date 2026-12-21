@@ -1,11 +1,11 @@
 ---
 import InfoLayout from '../layouts/InfoLayout.astro';
 import About from '../components/About.astro';
-import { getWorks, portrait } from '../data/works';
+import { getPortfolio } from '../data/works';
 
-const profile = portrait(await getWorks());
+const { portrait } = await getPortfolio();
 ---
 
-<InfoLayout title="關於勾勾" image={profile?.data.image}>
-  <About portrait={profile} standalone />
+<InfoLayout title="關於勾勾" image={portrait?.data.image}>
+  <About portrait={portrait} standalone />
 </InfoLayout>
