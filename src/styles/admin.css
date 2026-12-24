@@ -466,10 +466,14 @@ button:disabled {
 #gallery .tile {
   align-self: start;
 }
-#gallery .tile img[src$='favicon.svg'] {
+#gallery .tile img[data-placeholder] {
   object-fit: contain;
+  object-position: center;
   background: #ffedc7;
   padding: 18%;
+}
+#gallery .tile:has(b) img[data-placeholder] {
+  padding-top: max(18%, 48px);
 }
 #work-state {
   font-size: 15px;

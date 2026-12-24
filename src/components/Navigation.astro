@@ -1,13 +1,13 @@
 ---
 import SocialLinks from './SocialLinks.astro';
 import commission from '../data/commission';
-import { home, aboutUrl, commissionUrl } from '../data/site';
+import { home, dogIcon, aboutUrl, commissionUrl } from '../data/site';
 const { open } = commission;
 ---
 
 <header class="container" id="top">
   <a class="brand" href={home} aria-label="勾勾 gougou 首頁">
-    <img width="84" height="68" src={home + 'favicon.svg'} alt="" />
+    <img width="84" height="70" src={dogIcon} alt="" />
     勾勾
     <svg aria-hidden="true" fill="none" viewBox="0 0 32 50">
       <path

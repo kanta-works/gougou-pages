@@ -3,7 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from '../components/Icon.astro';
 import WaveSticker from '../components/WaveSticker.astro';
 import { getWorks } from '../data/works';
-import { site, home, commissionUrl } from '../data/site';
+import { site, home, dogIcon, commissionUrl } from '../data/site';
 import '../styles/admin.css';
 import { loginConfigured, loginOnly } from '../services/api';
 
@@ -53,7 +53,7 @@ const cover = originals.find((work) => work.id === site.cover);
         </button>
       </header>
       <section class="receiving">
-        <img src={home + 'favicon.svg'} alt="" width="94" />
+        <img src={dogIcon} alt="" width="94" height="78" />
         <div>
           <h2 id="status" tabindex="-1">
             {loginOnly ? '已登入' : '正在確認'}

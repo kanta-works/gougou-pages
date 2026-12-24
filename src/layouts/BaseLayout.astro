@@ -24,7 +24,7 @@ const preview = canonical && image ? new URL(image.src, canonical) : undefined;
     <link rel="preload" href={font} as="font" type="font/woff2" crossorigin="anonymous" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    <link rel="icon" type="image/svg+xml" href={home + 'favicon.svg'} />
+    <link rel="icon" type="image/png" sizes="96x96" href={home + 'favicon.png'} />
     {canonical ? (
       <link rel="canonical" href={canonical} />
     ) : (

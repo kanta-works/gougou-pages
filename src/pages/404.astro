@@ -1,12 +1,12 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from '../components/Icon.astro';
-import { home } from '../data/site';
+import { home, dogIcon } from '../data/site';
 ---
 
 <BaseLayout title="找不到這一頁" description="這頁走丟了，回去看看勾勾的插畫吧。" noindex>
   <main id="main">
-    <img src={home + 'favicon.svg'} width="136" height="110" alt="" />
+    <img src={dogIcon} width="136" height="113" alt="" />
     <h1>這頁走丟了</h1>
     <a href={home}>
       回去看作品 <Icon name="arrow" />

@@ -12,6 +12,7 @@ export const site = {
 };
 
 export const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+export const dogIcon = home + 'images/gougou-icon.png';
 export const aboutUrl = home + 'about/';
 export const workUrl = (id: string) => home + 'works/' + id + '/';
 

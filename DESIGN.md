@@ -34,6 +34,7 @@
 
 - 封面在 560px 以下改為上下錯位，保留揮手處和副標之間的空間。作品區每排三張，若最後剩一張，就把末四張排成一列直幅。680px 以下改成兩欄，奇數件時將倒數第三張排成橫幅，最後兩張成對收尾。預覽偏向臉部，點開會顯示完整構圖與贈字。
 - [Cover.astro](src/components/Cover.astro) 控制版位，[WaveSticker.astro](src/components/WaveSticker.astro) 以 1128 × 1280 的 `wave` 原畫座標畫出貼紙邊。這個輪廓只適用於當前的揮手圖。換畫時請建立新的作品 ID，並在 [site.ts](src/data/site.ts) 指定 `cover`。其他作品會以留白的相片樣式呈現。原畫若換了構圖又要沿用 `wave` 網址，需要一起調整裁切路徑。
-- 首頁使用勾勾提供的[日文字標](src/assets/gougou.webp)、九張插畫與頁尾的[像素小狗](public/images/gougou-pixel.gif)。[作品集題字](public/images/works.svg)、[小狗頭像](public/favicon.svg) 與介面符號採用 SVG。ImageGen 用於探索封面構圖。
+- 首頁使用勾勾提供的[日文字標](src/assets/gougou.webp)、九張插畫與頁尾的[像素小狗](public/images/gougou-pixel.gif)。[作品集題字](public/images/works.svg)與介面符號採用 SVG。ImageGen 用於探索封面構圖。
+- [小狗頭像](public/images/gougou-icon.png)和[分頁圖示](public/favicon.png)取自勾勾提供的「最新小icon.png」。兩者都保留透明外圍，臉部墊上奶油白，避免信封的線條透出。分頁圖示上下留白，維持原圖比例。
 
 [本機開發與內容管理](README.md) · [作者交圖參考](docs/artist-brief.md)

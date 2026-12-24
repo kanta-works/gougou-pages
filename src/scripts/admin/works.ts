@@ -1,5 +1,5 @@
 import { api } from '../../services/api';
-import { home, site } from '../../data/site';
+import { home, dogIcon, site } from '../../data/site';
 import { get, button, notice, explain, source, type ImageData } from './ui';
 
 type Fields = { id: string; title: string; imageAlt: string; order: number; hasImage: boolean };
@@ -52,7 +52,9 @@ function render() {
     image.alt = work.imageAlt;
     if (item.id === site.cover || item.id === site.portrait) image.dataset.full = '';
     // 清單只取已公開的縮圖。草稿圖片在點選後單獨驗證及讀取。
-    image.src = (item.published && images.get(item.id)) || home + 'favicon.svg';
+    const thumbnail = item.published && images.get(item.id);
+    if (!thumbnail) image.dataset.placeholder = '';
+    image.src = thumbnail || dogIcon;
     const caption = document.createElement('span');
     caption.textContent = work.title;
     tile.append(image, caption);

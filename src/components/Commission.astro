@@ -3,7 +3,7 @@ import Icon from './Icon.astro';
 import SocialLinks from './SocialLinks.astro';
 import RequestForm from './RequestForm.astro';
 import { configured } from '../services/api';
-import { home, social, commissionUrl } from '../data/site';
+import { home, dogIcon, social, commissionUrl } from '../data/site';
 import commission from '../data/commission';
 
 interface Props {
@@ -48,7 +48,7 @@ if (open && !configured && form && new URL(form).protocol !== 'https:')
           d="M48 77L116 25Q126 17 136 25L204 77V154Q204 163 195 163H57Q48 163 48 154Z"
           fill="#ea6b31"
         />
-        <image href={home + 'favicon.svg'} width="126" height="102" x="63" y="12" />
+        <image href={dogIcon} width="126" height="105" x="63" y="9" />
         <path d="M48 77L126 126L204 77V154Q204 163 195 163H57Q48 163 48 154Z" fill="#fff4cd" />
         <path d="M51 160L111 115M201 160L141 115" />
         <path
