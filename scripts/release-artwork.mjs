@@ -28,13 +28,20 @@ async function regularFiles(cwd, paths) {
     const parts = file.split('/');
     for (let i = 1; i < parts.length; i++) {
       const dir = await lstat(cwd + '/' + parts.slice(0, i).join('/'));
-      assert(dir.isDirectory());
+      assert(
+        !dir.isSymbolicLink() && dir.isDirectory(),
+        'Expected a regular directory: ' + parts.slice(0, i).join('/'),
+      );
     }
     const path = cwd + '/' + file;
     const stat = await lstat(path).catch((error) => {
       if (error.code !== 'ENOENT') throw error;
     });
-    if (stat) assert(stat.isFile() && stat.nlink === 1);
+    if (stat)
+      assert(
+        !stat.isSymbolicLink() && stat.isFile() && stat.nlink === 1,
+        'Expected a regular single-link file: ' + file,
+      );
     contents.push(stat ? await readFile(path) : null);
   }
   assert(Boolean(contents[0]) === Boolean(contents[1]));

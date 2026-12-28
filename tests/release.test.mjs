@@ -2,7 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { createHash, createHmac, generateKeyPairSync, sign, verify } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, writeFile, rm, symlink } from 'node:fs/promises';
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  writeFile,
+  rm,
+  symlink,
+  link,
+  rename,
+  lstat,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
@@ -275,6 +285,7 @@ async function repo(t) {
 
 test('新增展示圖保留比例並移除 metadata，更新與下架只提交對應作品兩檔', async (t) => {
   const { cwd, git, head, md, webp } = await repo(t);
+  const untouched = await readFile(join(cwd, 'src/assets/works/wave.webp'));
   const pending = await prepareArtwork({ ...job, image, extra: 'secret' }, head, cwd);
   const added = await commitArtwork(pending, head, cwd);
   assert.deepEqual(git('diff', '--name-only', head, added).split('\n').sort(), [md, webp].sort());
@@ -285,7 +296,8 @@ test('新增展示圖保留比例並移除 metadata，更新與下架只提交�
     image: '../../assets/works/new-one.webp',
     order: 1,
   });
-  const metadata = await sharp(join(cwd, webp)).metadata();
+  // 先關閉讀檔控制代碼，再交給 Sharp。檔案輸入的快取可能在 Windows 阻擋下架。
+  const metadata = await sharp(await readFile(join(cwd, webp))).metadata();
   assert.equal(metadata.width, 1440);
   assert.equal(metadata.height, 720);
   assert.equal(metadata.format, 'webp');
@@ -300,14 +312,19 @@ test('新增展示圖保留比例並移除 metadata，更新與下架只提交�
   const third = await commitArtwork(await prepareArtwork(del, second, cwd), second, cwd);
   assert.deepEqual(git('diff', '--name-only', second, third).split('\n').sort(), [md, webp].sort());
   assert.equal(git('ls-files', md, webp), '');
+  await assert.rejects(lstat(join(cwd, md)), { code: 'ENOENT' });
+  await assert.rejects(lstat(join(cwd, webp)), { code: 'ENOENT' });
+  assert.deepEqual(await readFile(join(cwd, 'src/assets/works/wave.webp')), untouched);
+  assert.equal(git('diff', head, third, '--', 'src/content/works/wave.md'), '');
   assert.equal((await prepareArtwork({ ...del, savedSha: third }, third, cwd)).savedSha, third);
 });
 
-test('拒絕路徑穿越、錯誤版本、變更封面圖片、失效圖片、符號連結及未經核准的額外提交', async (t) => {
-  const { cwd, git, head, md } = await repo(t);
+test('拒絕路徑穿越、錯誤版本、變更封面圖片、失效圖片及未經核准的額外提交', async (t) => {
+  const { cwd, git, head } = await repo(t);
   for (const change of [
     { id: '../secret' },
     { id: 'bad/id' },
+    { id: 'bad\\id' },
     { title: 'a\n---\nother: b' },
     { order: 0 },
     { exists: true },
@@ -318,10 +335,6 @@ test('拒絕路徑穿越、錯誤版本、變更封面圖片、失效圖片、�
   ])
     await assert.rejects(prepareArtwork({ ...job, image, ...change }, head, cwd));
   await assert.rejects(prepareArtwork({ ...job, image }, fakeSha, cwd));
-  await symlink('wave.md', join(cwd, md));
-  git('add', '--', md);
-  git('commit', '-qm', '測試連結');
-  await assert.rejects(prepareArtwork({ ...job, image }, git('rev-parse', 'HEAD'), cwd));
   const update = await prepareArtwork(
     { ...job, id: 'wave', exists: true },
     git('rev-parse', 'HEAD'),
@@ -330,6 +343,100 @@ test('拒絕路徑穿越、錯誤版本、變更封面圖片、失效圖片、�
   await writeFile(join(cwd, 'not-art.txt'), '額外異動');
   git('add', '--', 'not-art.txt');
   await assert.rejects(commitArtwork(update, git('rev-parse', 'HEAD'), cwd));
+});
+
+test('替換圖片後立即下架，僅移除核准作品並保留其他資產', async (t) => {
+  const { cwd, git, head, md, webp } = await repo(t);
+  const added = await commitArtwork(await prepareArtwork({ ...job, image }, head, cwd), head, cwd);
+  const bytes = await sharp({ create: { width: 32, height: 48, channels: 3, background: 'blue' } })
+    .png()
+    .toBuffer();
+  const replacement = { data: bytes.toString('base64'), sha256: digest(bytes) };
+  const edited = await commitArtwork(
+    await prepareArtwork({ ...job, exists: true, image: replacement }, added, cwd),
+    added,
+    cwd,
+  );
+  assert.equal(git('diff', '--name-only', added, edited), webp);
+  const metadata = await sharp(await readFile(join(cwd, webp))).metadata();
+  assert.equal(metadata.width, 32);
+  assert.equal(metadata.height, 48);
+  const removed = await commitArtwork(
+    await prepareArtwork({ ...job, exists: true, operation: 'unpublish' }, edited, cwd),
+    edited,
+    cwd,
+  );
+  assert.deepEqual(
+    git('diff', '--name-only', edited, removed).split('\n').sort(),
+    [md, webp].sort(),
+  );
+  assert.equal(git('diff', head, removed), '');
+  await assert.rejects(lstat(join(cwd, webp)), { code: 'ENOENT' });
+});
+
+test('原生檔案 symlink 必須由正式檢查拒絕', async (t) => {
+  const { cwd, git, md } = await repo(t);
+  try {
+    await symlink('wave.md', join(cwd, md), 'file');
+  } catch (error) {
+    if (process.platform !== 'win32' || error.code !== 'EPERM') throw error;
+    t.skip(
+      'Windows 一般權限無法建立檔案 symlink（EPERM）；另測 junction 與硬連結，原生 symlink 仍須由 Ubuntu CI 驗證。',
+    );
+    return;
+  }
+  assert((await lstat(join(cwd, md))).isSymbolicLink());
+  git('add', '--', md);
+  git('commit', '-qm', '測試符號連結');
+  const before = await readFile(join(cwd, 'src/content/works/wave.md'));
+  await assert.rejects(prepareArtwork({ ...job, image }, git('rev-parse', 'HEAD'), cwd), {
+    message: 'Expected a regular single-link file: ' + md,
+  });
+  assert.deepEqual(await readFile(join(cwd, 'src/content/works/wave.md')), before);
+  assert.equal(git('status', '--porcelain'), '');
+});
+
+test('目錄連結（Windows junction）不可繞過正式路徑檢查', async (t) => {
+  const { cwd, git } = await repo(t);
+  const outside = await mkdtemp(join(tmpdir(), 'gougou-link-target-'));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  const target = join(outside, 'works');
+  const linked = join(cwd, 'src/content/works');
+  await rename(linked, target);
+  await symlink(target, linked, process.platform === 'win32' ? 'junction' : 'dir');
+  assert((await lstat(linked)).isSymbolicLink());
+  git('add', '-A');
+  if (git('status', '--porcelain')) git('commit', '-qm', '測試目錄連結');
+  const before = await readFile(join(target, 'wave.md'));
+  await assert.rejects(
+    prepareArtwork({ ...job, id: 'wave', exists: true }, git('rev-parse', 'HEAD'), cwd),
+    { message: 'Expected a regular directory: src/content/works' },
+  );
+  assert.deepEqual(await readFile(join(target, 'wave.md')), before);
+  assert.equal(git('status', '--porcelain'), '');
+});
+
+test('硬連結不可用來發布或下架，原始資產保持不變', async (t) => {
+  const { cwd, git, md, webp } = await repo(t);
+  const target = join(cwd, 'src/assets/works/wave.webp');
+  const before = await readFile(target);
+  await writeFile(
+    join(cwd, md),
+    '---\ntitle: 測試\nimage: ../../assets/works/new-one.webp\nimageAlt: 角色\norder: 1\n---\n',
+  );
+  await link(target, join(cwd, webp));
+  assert.equal((await lstat(target)).nlink, 2);
+  git('add', '--', md, webp);
+  git('commit', '-qm', '測試硬連結');
+  for (const operation of ['publish', 'unpublish']) {
+    await assert.rejects(
+      prepareArtwork({ ...job, exists: true, operation }, git('rev-parse', 'HEAD'), cwd),
+      { message: 'Expected a regular single-link file: ' + webp },
+    );
+  }
+  assert.deepEqual(await readFile(target), before);
+  assert.deepEqual(await readFile(join(cwd, webp)), before);
+  assert.equal(git('status', '--porcelain'), '');
 });
 
 test('部署必須核對正式子目錄和版本，PR 無法操作發布', async () => {
