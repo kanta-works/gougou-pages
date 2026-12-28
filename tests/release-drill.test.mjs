@@ -171,8 +171,9 @@ test('離線發行演練：管理申請、核准、保存、Pages 失敗與復�
     return response.data;
   };
   const initial = list();
-  assert.equal(initial.length, 9);
-  assert.equal(initial.filter((work) => !['wave', 'rest'].includes(work.id)).length, 7);
+  const specialCount = initial.filter((work) => ['wave', 'rest'].includes(work.id)).length;
+  const portfolioCount = initial.length - specialCount;
+  assert(portfolioCount > 0, '演練來源須保留至少一件一般作品');
   const alpha = { id: 'drill-alpha', title: '合成作品甲', imageAlt: '紅色矩形', order: 20 };
   const beta = { id: 'drill-beta', title: '未核准的合成草稿乙', imageAlt: '綠色矩形', order: 21 };
   admin('save', { ...alpha, revision: 0, image: await syntheticImage('red') });
@@ -224,7 +225,11 @@ test('離線發行演練：管理申請、核准、保存、Pages 失敗與復�
       assert.match(output, /Complete!/);
       assert(
         check.includes(
-          'Verified ' + (expectedCount + 3) + ' pages, ' + (expectedCount - 2) + ' works',
+          'Verified ' +
+            (expectedCount - specialCount + 5) +
+            ' pages, ' +
+            (expectedCount - specialCount) +
+            ' works',
         ),
       );
       return { mode: 'astro-build-and-site-check', works: expectedCount, check: check.trim() };
@@ -236,7 +241,7 @@ test('離線發行演練：管理申請、核准、保存、Pages 失敗與復�
     label,
     operation,
     expectedFiles,
-    { pages = 'success', loseAck = false, count = 10 } = {},
+    { pages = 'success', loseAck = false, count = initial.length + 1 } = {},
   ) {
     const before = git('rev-parse', 'HEAD');
     const previousJob = plain(s.context.readRow_('Works', alpha.id)).job;
@@ -376,7 +381,7 @@ test('離線發行演練：管理申請、核准、保存、Pages 失敗與復�
     image: await syntheticImage('purple'),
   });
   const preserved = plain(s.context.readRow_('Works', alpha.id)).draft;
-  await release('下架', 'unpublish', files(alpha.id), { count: 9 });
+  await release('下架', 'unpublish', files(alpha.id), { count: initial.length });
   assert.deepEqual(plain(s.context.readRow_('Works', alpha.id)).draft, preserved);
   assert.equal(list().find((work) => work.id === alpha.id).published, undefined);
   const preview = admin('image', ref(alpha.id));
@@ -427,7 +432,7 @@ test('離線發行演練：管理申請、核准、保存、Pages 失敗與復�
     GITHUB_OUTPUT: unknownOutput,
   };
   await runRelease('prepare', unknownEnv);
-  await build('保存回報全斷負例', 9);
+  await build('保存回報全斷負例', initial.length);
   const unknownPrepared = Object.fromEntries(
     (await readFile(unknownOutput, 'utf8'))
       .trim()
@@ -517,8 +522,8 @@ test('離線發行演練：管理申請、核准、保存、Pages 失敗與復�
   const evidence = {
     synthetic: true,
     externalDeployment: false,
-    initialWorks: 9,
-    portfolioWorks: 7,
+    initialWorks: initial.length,
+    portfolioWorks: portfolioCount,
     buildMode: fullBuild ? 'representative-astro' : 'fast-validation',
     base,
     interveningCommit,
@@ -543,14 +548,16 @@ test('離線發行演練：管理申請、核准、保存、Pages 失敗與復�
   t.diagnostic(
     '完成 ' +
       timeline.length +
-      ' 個流程工作及 2 個無保存回報負例工作；9 件來源、2 份合成草稿；外部服務皆為替身。',
+      ' 個流程工作及 2 個無保存回報負例工作；' +
+      initial.length +
+      ' 件來源、2 份合成草稿；外部服務皆為替身。',
   );
 });
 
 test('只剩 wave、rest、pizza：管理端實際拒絕下架最後一件一般作品', async () => {
   const s = createReleaseService();
   const rows = s.context.sheetRows_('Works');
-  assert.equal(rows.length, 9);
+  assert(rows.length > 0);
   // 合成縮減情境，只移除測試試算表列，不碰來源作品與其他工作樹。
   for (const { id } of rows.map(({ data }) => data)) {
     if (['wave', 'rest', 'pizza'].includes(id)) continue;
@@ -558,6 +565,15 @@ test('只剩 wave、rest、pizza：管理端實際拒絕下架最後一件一般
     const table = s.tables.get('Works');
     const all = table.getRange(1, 1, table.getLastRow(), 2).getValues();
     table.deleteRow(all.findIndex((value) => value[0] === 'k:' + row.data.id) + 1);
+  }
+  // 固定負例使用合成列，不要求未來公開來源仍保留同名作品或肖像。
+  for (const id of ['wave', 'rest', 'pizza']) {
+    if (!s.context.readRow_('Works', id))
+      s.context.writeRow_('Works', id, {
+        id,
+        revision: 1,
+        published: { id, title: '合成作品', imageAlt: '合成圖片', order: 1 },
+      });
   }
   const before = plain(s.context.sheetRows_('Works'));
   const jobs = plain(s.context.sheetRows_('PublishJobs'));

@@ -82,4 +82,3 @@ P2 從 main `8aa46b6` 獨立整合；P1 的保存告知與隔離驗收是另一�
 完整來源目前應產生 12 頁、7 件一般作品；另外測一件可用與零件拒絕、漏頁訊息、連結與圖片防護。[退役網址](retired-work-urls.md)已接入網站檢查，不固定一般作品數。[發布演練](release-drill.md)以 `RELEASE_DRILL_BUILD=1` 重跑新增、下架及再上架的實際建置；[瀏覽器矩陣](gallery-browser-qa.md)使用完整來源和合成開單／關單產物，僅供回歸，不作為每次發行的固定作品名單限制。
 
 Windows 一般權限無法建立原生檔案 symlink 時，該反例明確標記 EPERM 跳過；junction、硬連結與其他圖片保護仍須實跑，原生 symlink 必須在 Ubuntu PR CI 通過。合成後端、臨時 Git、loopback 網站及瀏覽器攔截不代表正式帳號、Apps Script、私人儲存、通知或配額已驗；WebKit 亦非 Safari 真機。[下架守門](development/last-work-guard.md)須另行更新原 GAS 部署，不能把 PR 合併視為後端上線。
-
