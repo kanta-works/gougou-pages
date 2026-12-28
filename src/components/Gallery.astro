@@ -91,9 +91,13 @@ function sizes(index: number) {
     position: relative;
     pointer-events: none;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
     padding: clamp(15px, 1.55vw, 28px) 0.95% clamp(20px, 1.8vw, 32px);
   }
   h2 {
+    flex-wrap: wrap;
+    max-width: 100%;
     font: 900 clamp(35px, 3.85vw, 62px)/1.15 var(--display);
     gap: 0.26em;
     letter-spacing: 0.02em;
@@ -113,8 +117,8 @@ function sizes(index: number) {
   }
   button {
     justify-content: center;
-    width: clamp(44px, 3.15vw, 50px);
-    height: clamp(44px, 3.15vw, 50px);
+    width: max(44px, 1.25em);
+    height: max(44px, 1.25em);
     font-size: clamp(27px, 2.5vw, 40px);
     color: #ac8064;
     border-radius: 10px;

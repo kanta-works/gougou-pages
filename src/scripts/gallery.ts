@@ -78,7 +78,12 @@ export function enableGallery() {
       if (!isPlainClick(event)) return;
       event.preventDefault();
       if (link.dataset.step) history.replaceState(null, '', link.href);
-      else history.pushState(null, '', link.href);
+      else {
+        // WebKit does not focus links on pointer activation. Give the native
+        // dialog an explicit return target without moving the gallery scroll.
+        link.focus({ preventScroll: true });
+        history.pushState(null, '', link.href);
+      }
       renderLocation(Number(link.dataset.step ?? 0));
     });
   }
