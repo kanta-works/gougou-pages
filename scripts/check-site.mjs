@@ -1,4 +1,5 @@
 import { requirePages, siteFiles } from './site-files.mjs';
+import { checkRetiredWorks } from './check-retired-works.mjs';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -289,6 +290,7 @@ assert(
   still.equals(await onPaper(animation)),
   'The static footer image should match the first frame.',
 );
+await checkRetiredWorks(root);
 console.log(
   `Verified ${html.size} pages, ${cards.length} works, commissions, social links, cover, gallery controls, local links, responsive images, footer animation and indexing settings.`,
 );

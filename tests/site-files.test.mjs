@@ -4,6 +4,43 @@ import path from 'node:path';
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { requirePages, siteFiles } from '../scripts/site-files.mjs';
+import { checkRetiredWorks } from '../scripts/check-retired-works.mjs';
+
+for (const [count, base, indexed] of [
+  [1, '/', true],
+  [8, '/gallery/', true],
+  [1, '/', false],
+  [0, '/', true],
+]) {
+  test(`退役網址檢查接受動態作品數 ${count}、基底 ${base}、索引 ${indexed}`, async (t) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'retired-works-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const canonical = (href) => `<link rel="canonical" href="https://example.org${href}">`;
+    let cards = '',
+      sitemap = '';
+    for (let i = 0; i < count; i++) {
+      const href = `${base}works/synthetic-${i}/`,
+        image = `${base}image.svg`;
+      cards += `<a id="work-synthetic-${i}" href="${href}" data-full="${image}">作品</a>`;
+      sitemap += `<loc>https://example.org${href}</loc>`;
+      await mkdir(path.join(root, `works/synthetic-${i}`), { recursive: true });
+      await writeFile(
+        path.join(root, `works/synthetic-${i}/index.html`),
+        (indexed ? canonical(href) : '<meta name="robots" content="noindex, follow">') +
+          `<img id="full" src="${image}">`,
+      );
+    }
+    await writeFile(path.join(root, 'index.html'), (indexed ? canonical(base) : '') + cards);
+    await writeFile(
+      path.join(root, '404.html'),
+      `<meta name="robots" content="noindex, follow"><a href="${base}">回去看作品</a>`,
+    );
+    await writeFile(path.join(root, 'image.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    if (indexed) await writeFile(path.join(root, 'sitemap-0.xml'), sitemap);
+    if (count) await checkRetiredWorks(root);
+    else await assert.rejects(checkRetiredWorks(root), /Gallery must contain at least one work/);
+  });
+}
 
 for (const native of [path.win32, path.posix]) {
   test(`網站檔案鍵統一為斜線，保留 ${JSON.stringify(native.sep)} 原生讀檔路徑`, () => {

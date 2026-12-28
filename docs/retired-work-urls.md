@@ -21,6 +21,6 @@ npm run build
 node scripts/check-retired-works.mjs
 ```
 
-腳本只啟動綁定 `127.0.0.1` 隨機埠的暫時靜態伺服器，讀取指定建置目錄（預設 `dist`），結束自動關閉。它檢查四種舊網址的真 404、無重導、到達內容、noindex、canonical、sitemap、深層資源與返回入口，以及七件作品的 HTTP 200、全圖和索引；不連線正式站。需要時以 `node scripts/check-retired-works.mjs <建置目錄>` 指定產物。
+腳本只啟動綁定 `127.0.0.1` 隨機埠的暫時靜態伺服器，讀取指定建置目錄（預設 `dist`），結束自動關閉。它檢查四種舊網址的真 404、無重導、到達內容、noindex、canonical、sitemap、深層資源與返回入口，以及當次作品的 HTTP 200、全圖和索引；不連線正式站。作品數與部署子路徑由建置產物辨識，不把目前七件作品、九筆來源或十二頁當成未來發布前提；新增、換圖、下架及僅留一件一般作品仍可通過，零件則拒絕。未設定 `SITE_URL` 的離線根路徑建置維持 noindex，無須 sitemap。需要時以 `node scripts/check-retired-works.mjs <建置目錄>` 指定產物。
 
-這是獨立的建置後檢查，應接在建置及原本的網站檢查之後，不能取代 `npm run test:site`。它模擬 GitHub Pages 找不到檔案時回傳 `404.html` 的行為，不能證明尚未部署版本的遠端狀態。部署後仍需在核准範圍內核對實際 HTTP 狀態；不得以預覽服務的單頁應用程式 fallback 或 HTTP 200 當成通過。
+`npm run test:site` 已在既有檢查後呼叫此檢查，因此公開 CI 會自動執行，無須私人依賴或瀏覽器。它模擬 GitHub Pages 找不到檔案時回傳 `404.html` 的行為，不能證明尚未部署版本的遠端狀態。部署後仍需在核准範圍內核對實際 HTTP 狀態；不得以預覽服務的單頁應用程式 fallback 或 HTTP 200 當成通過。驗收腳本與互動測試不會進入正式網站產物。

@@ -74,3 +74,12 @@
 12 頁包含 7 個一般作品頁，以及首頁、關於、委託、工作桌和 404。9 筆來源包含封面 `wave` 與肖像 `rest`；兩者保留各自版位，並非另外兩件一般作品。分類依 [getPortfolio](../src/data/works.ts) 及[作品頁產生方式](../src/pages/works/[id].astro)。舊紀錄中的 14 頁與 9 件作品保留其歷史意義，不應拿來比對目前輸出。
 
 目前服務、正在審查的變更及後續舊入口處理見[服務現況](status.md)。之後補驗時，另增日期、受測提交、環境、範圍、結果及未驗項；沒有證據的欄位填「未記錄」，不覆寫舊結果。
+
+## 2026-12-29 P2 整合驗收方式
+
+P2 從 main `8aa46b6` 獨立整合；P1 的保存告知與隔離驗收是另一份提案。合併相容性須以雙向 `git merge-tree` 無衝突且結果樹相同核對，再對 P2-only 與本機 P1+P2 合併副本分別執行 `npm test`、`npm run test:prototype`、`npm run check`、`npm run build`、`npm run test:site`。實際數量、head 與 CI 結果記在對應 PR 說明，避免把本次測試總數寫成永久規格。
+
+完整來源目前應產生 12 頁、7 件一般作品；另外測一件可用與零件拒絕、漏頁訊息、連結與圖片防護。[退役網址](retired-work-urls.md)已接入網站檢查，不固定一般作品數。[發布演練](release-drill.md)以 `RELEASE_DRILL_BUILD=1` 重跑新增、下架及再上架的實際建置；[瀏覽器矩陣](gallery-browser-qa.md)使用完整來源和合成開單／關單產物，僅供回歸，不作為每次發行的固定作品名單限制。
+
+Windows 一般權限無法建立原生檔案 symlink 時，該反例明確標記 EPERM 跳過；junction、硬連結與其他圖片保護仍須實跑，原生 symlink 必須在 Ubuntu PR CI 通過。合成後端、臨時 Git、loopback 網站及瀏覽器攔截不代表正式帳號、Apps Script、私人儲存、通知或配額已驗；WebKit 亦非 Safari 真機。[下架守門](development/last-work-guard.md)須另行更新原 GAS 部署，不能把 PR 合併視為後端上線。
+

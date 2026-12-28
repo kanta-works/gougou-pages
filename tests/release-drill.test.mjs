@@ -60,6 +60,7 @@ test('離線發行演練：管理申請、核准、保存、Pages 失敗與復�
     'src',
     'public',
     'scripts',
+    'tests/helpers/gallery-static-server.mjs',
     'astro.config.mjs',
     'package.json',
     'tsconfig.json',

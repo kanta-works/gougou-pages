@@ -16,7 +16,11 @@
 
 截至上述核對日，[PR #1](https://github.com/kanta-works/gougou-pages/pull/1) 的 `2cccf02b997b941fcd2b6615ae029a1075b3abba` 尚未合併，其保存告知、維護文件與隔離驗收不屬於目前正式版本。[PR 檢查](https://github.com/kanta-works/gougou-pages/actions/runs/52332679368)只驗證該提案，未部署。合併或發布後應另記日期、提交及驗收範圍。
 
-完整來源保留封面 `wave`、作者肖像 `rest` 與一般作品；封面和肖像不列入一般作品集或獨立作品頁。兩個舊作品入口的處理已決定採退役後由 404 引導返回作品集，此項引導仍待後續實作與部署驗收，不能視為已上線行為。
+完整來源保留封面 `wave`、作者肖像 `rest` 與一般作品；封面和肖像不列入一般作品集或獨立作品頁。兩個舊作品入口已採 HTTP 404 退役，既有 `404.html` 提供「回去看作品」入口。本次 P2 將[舊網址驗證](retired-work-urls.md)接入網站檢查，並補齊[跨引擎回歸](gallery-browser-qa.md)；隔離驗證不等於已部署遠端驗收。
+
+P2 由上述 main 獨立提出，包含 Windows 路徑與圖片／連結保護、最後一般作品下架守門、維護文件、退役入口驗證、瀏覽器介面修正及[發布復原演練](release-drill.md)。P1 與 P2 可各自審核及選擇合併時間，P2 的文件與檢查不以 P1 已合併為前提。公開 PR 與 CI 的狀態以 GitHub 查驗時間為準。
+
+前端合併 main 後會依既有 Pages 流程建置；PR 僅驗證。後端[下架守門](development/last-work-guard.md)在本次只交付版本化原始碼，必須由持有人另行確認、建置並更新**原 Apps Script 部署**才能生效；合併不會自動升級 GAS。
 
 ## 維護與回復
 
@@ -34,3 +38,4 @@
 | 有日期的證據與未驗項 | [驗收紀錄](verification.md) |
 | 歷史規劃與原型 | [工作桌與委託投遞規劃](management-plan.md) |
 | 開發工具 | [工具說明](development/plugins.md) |
+| P2 回歸與復原 | [退役網址](retired-work-urls.md)、[瀏覽器驗收](gallery-browser-qa.md)、[發布演練](release-drill.md)、[下架守門](development/last-work-guard.md) |
