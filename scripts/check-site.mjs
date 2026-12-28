@@ -1,10 +1,13 @@
+import { requirePages, siteFiles } from './site-files.mjs';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 
 const root = path.resolve(process.argv[2] ?? 'dist');
-const files = new Set(await readdir(root, { recursive: true }));
+const nativeFiles = siteFiles(await readdir(root, { recursive: true }));
+const files = new Set(nativeFiles.keys());
+const readText = (file) => readFile(path.join(root, nativeFiles.get(file)), 'utf8');
 const html = new Map();
 for (const file of files) {
   assert(
@@ -13,12 +16,17 @@ for (const file of files) {
     ),
     'Unexpected artwork source or local file: ' + file,
   );
-  if (file.endsWith('.html')) html.set(file, await readFile(path.join(root, file), 'utf8'));
+  if (file.endsWith('.html')) html.set(file, await readText(file));
 }
+requirePages(html, [
+  'index.html',
+  'about/index.html',
+  '404.html',
+  'commission/index.html',
+  'admin/index.html',
+]);
 const index = html.get('index.html');
-assert(index && html.has('about/index.html') && html.has('404.html'), 'Missing a required page.');
 const commission = html.get('commission/index.html');
-assert(commission, 'Missing standalone commission page.');
 const admin = html.get('admin/index.html');
 assert(admin?.includes('id="login"') && admin.includes('id="desk" hidden'));
 assert(admin.includes('id="delete-request"') && admin.includes('id="confirm-delete"'));
@@ -91,7 +99,7 @@ for (const [file, page] of html) {
 }
 for (const file of files) {
   if (!/\.(?:html|js|json|txt)$/.test(file)) continue;
-  const data = await readFile(path.join(root, file), 'utf8');
+  const data = await readText(file);
   if (
     file !== 'admin/index.html' &&
     !adminScripts.has(base.pathname + file) &&
@@ -147,7 +155,10 @@ function verifyReference(value, from) {
   assert(url.pathname.startsWith(base.pathname), 'Link leaves the deployment base: ' + value);
   const relative = decodeURIComponent(url.pathname.slice(base.pathname.length));
   const file = url.pathname.endsWith('/') ? relative + 'index.html' : relative;
-  assert(files.has(file), 'Missing local reference ' + value + ' from ' + from.pathname);
+  assert(
+    files.has(file),
+    'Missing local reference ' + file + ' (' + value + ') from ' + from.pathname,
+  );
   if (url.hash && html.has(file)) {
     const id = decodeURIComponent(url.hash.slice(1));
     assert(html.get(file).includes('id="' + id + '"'), 'Missing anchor ' + value);
@@ -199,10 +210,12 @@ const cards = [...index.matchAll(/<a id="work-([^"]+)" href="([^"]+)" data-full=
 const details = [...html.keys()].filter((file) => file.startsWith('works/'));
 const artworkImages = JSON.parse(await readFile(path.join(root, 'artwork-images.json'), 'utf8'));
 assert.deepEqual(artworkImages, Object.fromEntries(cards.map(([, id, , full]) => [id, full])));
-assert(
-  cards.length > 0 && cards.length === details.length,
-  'Gallery and individual pages should agree.',
+assert(cards.length > 0, 'Gallery must contain at least one work.');
+requirePages(
+  html,
+  cards.map(([, id]) => 'works/' + id + '/index.html'),
 );
+assert.equal(cards.length, details.length, 'Gallery and individual pages should agree.');
 assert.equal(new Set(cards.map(([, id]) => id)).size, cards.length);
 for (const [i, [, id, href, full]] of cards.entries()) {
   const page = html.get('works/' + id + '/index.html');
