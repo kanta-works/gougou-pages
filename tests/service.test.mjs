@@ -710,3 +710,287 @@ test('實際資料表按編號刪除中間列，位移後仍能刪對下一筆�
   assert.equal(items.get(props.REQUESTS_FOLDER_ID).trashed, false);
   assert.equal(sheet.getLastRow(), 1);
 });
+
+// 從完整來源初始化後才縮減測試清單，不以只有兩張圖的假來源掩蓋封面／肖像差異。
+function portfolioService(ids) {
+  const state = service();
+  const { context, tables } = state;
+  const originals = context.sheetRows_('Works');
+  assert(originals.length > 0);
+  for (const { key } of originals) {
+    if (!ids.includes(key)) {
+      const sheet = tables.get('Works');
+      sheet.deleteRow(context.rowPosition_(sheet, key));
+    }
+  }
+  // 已發布作品未來可能增減；情境所需但不在來源的 ID 使用合成公開紀錄補齊。
+  for (const id of ids) {
+    if (!context.readRow_('Works', id))
+      context.writeRow_('Works', id, {
+        id,
+        revision: 1,
+        published: { id, title: '測試作品', imageAlt: '測試圖片', order: 1 },
+      });
+  }
+  context.fetchPublishedImage_ = () => image;
+  return state;
+}
+
+function releaseState({ context, jobs, items }) {
+  return JSON.stringify({
+    works: context.sheetRows_('Works'),
+    jobs: context.sheetRows_('PublishJobs'),
+    dispatched: jobs,
+    files: [...items.keys()],
+  });
+}
+
+function unchangedRejection(state, action, ref, code = 'VALIDATION') {
+  const before = releaseState(state);
+  const write = state.context.writeRow_;
+  const writes = [];
+  state.context.writeRow_ = (...args) => {
+    writes.push(args);
+    return write(...args);
+  };
+  try {
+    const result = state.call('admin.works.' + action, ref);
+    assert.equal(result.ok, false);
+    assert.equal(result.error.code, code);
+    assert.deepEqual(writes, []);
+    assert.equal(releaseState(state), before);
+    return result;
+  } finally {
+    state.context.writeRow_ = write;
+  }
+}
+
+function refFor(state, id = 'pizza') {
+  return { id, revision: state.context.readRow_('Works', id).revision };
+}
+
+test('最後一件作品不能靠封面、肖像或未發布草稿下架，入口拒絕且完全不寫入或派送', () => {
+  for (const ids of [
+    ['wave', 'rest', 'pizza'],
+    ['wave', 'pizza'],
+  ]) {
+    for (const draftOnly of [false, true]) {
+      const state = portfolioService(ids);
+      if (draftOnly) {
+        assert(state.call('admin.works.save', { ...input, id: 'glasses' }).ok);
+      }
+      const result = unchangedRejection(state, 'unpublish', refFor(state));
+      assert.match(result.error.message, /不含封面與作者肖像/);
+      assert.equal(state.context.sheetRows_('PublishJobs').length, 0);
+      assert.equal(state.jobs.length, 0);
+    }
+  }
+});
+
+test('多一件 glasses 時只派送一次，下架 pizza 後保留 glasses 和原封面規則', async () => {
+  for (const ids of [
+    ['wave', 'rest', 'pizza', 'glasses'],
+    ['wave', 'pizza', 'glasses'],
+  ]) {
+    const state = portfolioService(ids);
+    const glasses = state.context.readRow_('Works', 'glasses');
+    unchangedRejection(state, 'unpublish', refFor(state, 'wave'));
+    unchangedRejection(state, 'save', { ...input, ...refFor(state, 'wave') });
+    const ref = refFor(state);
+    await deploy(state, 'unpublish', ref);
+    assert.equal(state.jobs.length, 1);
+    assert.equal(state.context.sheetRows_('PublishJobs').length, 1);
+    assert.equal(state.context.readRow_('Works', 'pizza').published, undefined);
+    assert.deepEqual(state.context.readRow_('Works', 'glasses'), glasses);
+    unchangedRejection(state, 'unpublish', ref, 'CONFLICT');
+    unchangedRejection(state, 'unpublish', refFor(state, 'glasses'));
+  }
+});
+
+test('肖像不占作品格名額，保留一件一般作品時可下架肖像', async () => {
+  const state = portfolioService(['wave', 'rest', 'pizza']);
+  await deploy(state, 'unpublish', refFor(state, 'rest'));
+  assert(state.context.readRow_('Works', 'pizza').published);
+  assert.equal(state.jobs.length, 1);
+});
+
+test('完整來源初始化全部公開作品，封面與肖像定義和作品集一致', () => {
+  const state = service();
+  const { context } = state;
+  const site = readFileSync(new URL('../src/data/site.ts', import.meta.url), 'utf8');
+  assert.match(site, /cover: 'wave'/);
+  assert.match(site, /portrait: 'rest'/);
+  const originals = vm.runInContext('ORIGINAL_WORKS_', context);
+  assert.equal(context.sheetRows_('Works').length, originals.length);
+  for (const work of originals) {
+    const row = context.readRow_('Works', work.id);
+    assert.deepEqual(row.published, work);
+    assert.equal(context.remainingPortfolioWork_(row, ''), !['wave', 'rest'].includes(work.id));
+  }
+});
+
+function setJob(state, id, job) {
+  const row = state.context.readRow_('Works', id);
+  row.job = {
+    jobId: key(),
+    operation: 'unpublish',
+    status: 'failed',
+    actor: '111',
+    until: Date.now() - 1000,
+    updatedAt: new Date().toISOString(),
+    ...job,
+  };
+  state.context.writeRow_('Works', id, row);
+  state.context.writeRow_('PublishJobs', row.job.jobId, { id, ...row.job });
+  return row;
+}
+
+test('過時的公開版不充當保底：已保存、逾時與結果不明的下架仍須排除', () => {
+  for (const job of [
+    { status: 'queued', until: Date.now() + 60000 },
+    { status: 'processing' },
+    { status: 'saved', savedSha: sha },
+    { status: 'failed', savedSha: sha },
+    { status: 'failed' },
+  ]) {
+    const state = portfolioService(['wave', 'rest', 'pizza', 'glasses']);
+    setJob(state, 'glasses', job);
+    unchangedRejection(state, 'unpublish', refFor(state));
+  }
+});
+
+test('尚未領取的派送失敗、既有作品的發布失敗不誤扣公開作品', async () => {
+  for (const job of [
+    { status: 'failed', failureStage: 'dispatch' },
+    { status: 'queued' },
+    { operation: 'publish', status: 'failed' },
+    { operation: 'publish', status: 'deployed', savedSha: sha },
+  ]) {
+    const state = portfolioService(['wave', 'pizza', 'glasses']);
+    const row = setJob(state, 'glasses', job);
+    assert.throws(() => state.context.claimRelease_(row.job.jobId), { gougouCode: 'FORBIDDEN' });
+    await deploy(state, 'unpublish', refFor(state));
+    assert.equal(state.jobs.length, 1);
+  }
+});
+
+test('未保存的下架重試採最新數量，拒絕時保留原工作；有保底作品時只派送一次', () => {
+  for (const allowed of [false, true]) {
+    const state = portfolioService(['wave', 'rest', 'pizza', ...(allowed ? ['glasses'] : [])]);
+    setJob(state, 'pizza', {});
+    if (!allowed) unchangedRejection(state, 'retry', refFor(state));
+    else {
+      assert(state.call('admin.works.retry', refFor(state)).ok);
+      assert.equal(state.jobs.length, 1);
+      assert.equal(state.context.claimRelease_(state.jobs[0]).operation, 'unpublish');
+    }
+  }
+});
+
+test('已保存下架的重試只重跑部署，不因目前清單再次扣除或拒絕復原', () => {
+  const state = portfolioService(['wave', 'rest', 'pizza']);
+  setJob(state, 'pizza', { savedSha: sha });
+  const result = state.call('admin.works.retry', refFor(state));
+  assert.equal(result.ok, true, result.error?.message);
+  assert.equal(state.jobs.length, 1);
+  const jobId = state.jobs[0];
+  assert.equal(state.context.claimRelease_(jobId).savedSha, sha);
+  state.context.finishRelease_(jobId, { status: 'saved', sha });
+  state.context.finishRelease_(jobId, { status: 'deployed', sha });
+  assert.equal(state.context.readRow_('Works', 'pizza').published, undefined);
+});
+
+test('兩筆交錯下架會在鎖內重查：另一件進行中則拒絕，已完成也不能刪掉最後一件', () => {
+  for (const completed of [false, true]) {
+    const state = portfolioService(['wave', 'rest', 'pizza', 'glasses']);
+    const { context, call, jobs } = state;
+    const row = context.readRow_('Works', 'pizza');
+    Object.assign(row.published, context.storeWorkImage_(image));
+    context.writeRow_('Works', 'pizza', row);
+    const readImage = context.readWorkImage_;
+    let before;
+    context.readWorkImage_ = (media) => {
+      context.readWorkImage_ = readImage;
+      assert(call('admin.works.unpublish', refFor(state, 'glasses')).ok);
+      if (completed) {
+        context.claimRelease_(jobs[0]);
+        context.finishRelease_(jobs[0], { status: 'saved', sha });
+        context.finishRelease_(jobs[0], { status: 'deployed', sha });
+      }
+      before = releaseState(state);
+      return readImage(media);
+    };
+    const result = call('admin.works.unpublish', refFor(state));
+    assert.equal(result.error.code, completed ? 'VALIDATION' : 'BUSY');
+    assert.equal(releaseState(state), before);
+    assert.equal(jobs.length, 1);
+    assert.equal(context.sheetRows_('PublishJobs').length, 1);
+  }
+});
+
+test('同件交錯請求以版本拒絕舊請求，只派送一次', () => {
+  const state = portfolioService(['wave', 'pizza', 'glasses']);
+  const { context, call, jobs } = state;
+  const row = context.readRow_('Works', 'pizza');
+  Object.assign(row.published, context.storeWorkImage_(image));
+  context.writeRow_('Works', 'pizza', row);
+  const ref = refFor(state);
+  const readImage = context.readWorkImage_;
+  let before;
+  context.readWorkImage_ = (media) => {
+    context.readWorkImage_ = readImage;
+    assert(call('admin.works.unpublish', ref).ok);
+    before = releaseState(state);
+    return readImage(media);
+  };
+  assert.equal(call('admin.works.unpublish', ref).error.code, 'CONFLICT');
+  assert.equal(releaseState(state), before);
+  assert.equal(jobs.length, 1);
+});
+
+test('排程後與建置後的過時數量都在實際 release 入口拒絕，保留工作狀態', async () => {
+  for (const action of ['release.claim', 'release.check']) {
+    const state = portfolioService(['wave', 'rest', 'pizza', 'glasses']);
+    const { context, call, jobs, props } = state;
+    assert(call('admin.works.unpublish', refFor(state)).ok);
+    if (action === 'release.check') context.claimRelease_(jobs[0]);
+    const other = context.readRow_('Works', 'glasses');
+    other.draft = other.published;
+    delete other.published;
+    context.writeRow_('Works', 'glasses', other);
+    const before = releaseState(state);
+    const writes = [];
+    const write = context.writeRow_;
+    context.writeRow_ = (...args) => {
+      writes.push(args);
+      return write(...args);
+    };
+    const responses = [];
+    await assert.rejects(
+      releaseRequest(
+        {
+          GITHUB_REPOSITORY: props.GITHUB_REPOSITORY,
+          RELEASE_SECRET: props.RELEASE_SECRET,
+          RELEASE_JOB: jobs[0],
+          PUBLIC_GAS_URL: 'https://script.google.com/macros/s/test/exec',
+        },
+        action,
+        {},
+        async (_, { body }) => {
+          const response = JSON.parse(context.callApi(body));
+          responses.push(response);
+          return Response.json(response);
+        },
+      ),
+      /無法確認發布服務/,
+    );
+    assert(responses.length > 0);
+    for (const response of responses) {
+      assert.equal(response.error.code, 'VALIDATION');
+      assert.match(response.error.message, /至少保留一件/);
+    }
+    assert.deepEqual(writes, []);
+    assert.equal(releaseState(state), before);
+    assert.equal(jobs.length, 1);
+  }
+});

@@ -31,6 +31,32 @@ function workFields_(value) {
 function activeJob_(job) {
   return job && ['queued', 'processing', 'saved'].includes(job.status) && job.until > Date.now();
 }
+
+// 與 getPortfolio 和網站檢查一致：封面 wave、作者肖像 rest 不算作品格。
+// 未完成的下架可能已寫入版本庫，即使逾時也不能把舊 published 當成保底作品。
+function remainingPortfolioWork_(record, removingId) {
+  if (!record.published || [removingId, 'wave', 'rest'].includes(record.id)) return false;
+  const job = record.job;
+  return !(
+    job?.operation === 'unpublish' &&
+    job.status !== 'deployed' &&
+    (job.savedSha ||
+      !(
+        (job.status === 'queued' && job.until <= Date.now()) ||
+        (job.status === 'failed' && job.failureStage === 'dispatch')
+      ))
+  );
+}
+
+function checkUnpublish_(record, rows, saved = false) {
+  requireValue_(record.published && record.id !== 'wave', '請保留封面，且只能下架公開作品。');
+  // 已保存工作只是重跑部署；runner 仍須核對既有提交與檔案，不能當成再次刪除。
+  if (saved) return;
+  requireValue_(
+    rows.some(({ data }) => remainingPortfolioWork_(data, record.id)),
+    '請至少保留一件公開作品集中的作品（不含封面與作者肖像）。若有未完成的下架，請先完成或確認其結果。',
+  );
+}
 function workInfo_(record) {
   const fields = (value) =>
     value && Object.assign(workFields_(value), { hasImage: !!value.fileId });
@@ -111,7 +137,7 @@ function prepareUnpublish_(payload, operation) {
   if (operation === 'publish') return;
   const record = checkWork_(payload);
   if (operation === 'retry' && record.job?.operation !== 'unpublish') return;
-  requireValue_(record.published && record.id !== 'wave', '請保留封面和至少一件公開作品。');
+  checkUnpublish_(record, sheetRows_('Works'), operation === 'retry' && !!record.job?.savedSha);
   const media = workMedia_(record.draft) || workMedia_(record.published);
   if (media) {
     readWorkImage_(media);
@@ -174,12 +200,7 @@ function startRelease_(payload, actor, operation) {
       'BUSY',
     );
     if (operation === 'unpublish') {
-      requireValue_(
-        record.published &&
-          record.id !== 'wave' &&
-          rows.filter(({ data }) => data.published).length > 1,
-        '請保留封面和至少一件公開作品。',
-      );
+      checkUnpublish_(record, rows, retry && !!record.job?.savedSha);
       if (backup) Object.assign(record.published, backup);
       requireValue_(
         record.draft?.fileId || record.published.fileId,
@@ -245,6 +266,9 @@ function claimRelease_(jobId) {
       '發布授權已失效。',
       'FORBIDDEN',
     );
+    // 排程到領取、建置到提交之間，其他工作或資料可能已改變；寫入處理狀態前重查。
+    if (job.operation === 'unpublish')
+      checkUnpublish_(record, sheetRows_('Works'), !!job.savedSha);
     job.status = 'processing';
     job.updatedAt = new Date().toISOString();
     writeRow_('Works', record.id, record);
