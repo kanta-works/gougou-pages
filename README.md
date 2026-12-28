@@ -27,6 +27,8 @@ npm run preview
 
 ## 正式工作桌與委託收件
 
+[委託資料保存與清理](docs/commission-retention.md)說明清理條件、X 刪除申請核實及備援分工。資料不訂固定保存天數，由管理員在用途結束、爭議處理完畢後逐件清理。Telegram 副本、備份與垃圾桶須另外核實。
+
 [啟用與維護指南](docs/operations.md)記錄 Telegram、Google Drive 與 Sheets 的設定及驗收。登入[共用 LanLan Pages 的 Telegram Bot](docs/operations.md#3-與-lanlan-pages-共用-telegram-bot)。勾勾站獨立驗證勾勾和乾太的 Telegram 數字 ID，兩站的登入狀態各自管理。
 
 | 公開建置變數 | 網站行為 |

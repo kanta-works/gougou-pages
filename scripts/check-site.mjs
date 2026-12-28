@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
+import { checkCommissionNotice } from './check-commission-notice.mjs';
 
 const root = path.resolve(process.argv[2] ?? 'dist');
 const files = new Set(await readdir(root, { recursive: true }));
@@ -77,11 +78,7 @@ if (open && remote) {
   const form = commission.match(/<form id="request"[^>]*>/)?.[0];
   assert(form && !form.includes('hidden'));
   assert(/<button [^>]*id="submit"[^>]*disabled/.test(commission));
-  const purpose = commission.match(/<p [^>]*id="purpose"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? '';
-  for (const term of ['暱稱', '聯絡方式', '委託需求', '參考圖', 'Telegram', '管理員'])
-    assert(purpose.includes(term), '委託資料用途說明缺少「' + term + '」。');
-  const consent = commission.match(/<input [^>]*id="consent"[^>]*>/)?.[0] ?? '';
-  assert(/\brequired\b/.test(consent) && consent.includes('aria-describedby="purpose"'));
+  checkCommissionNotice(commission, { rendered: true });
 }
 // 只有管理頁可以查詢收件狀態。連同延遲載入的訪客端程式一起檢查。
 const adminScripts = new Set([...admin.matchAll(/<script [^>]*src="([^"]+)"/g)].map((m) => m[1]));
