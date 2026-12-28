@@ -1283,7 +1283,8 @@ for (const completed of [false, true])
       const other = context.privateFolder_('works').createFile({ name: 'unrelated-file' });
       context.cleanupWorks_();
       assert.equal(orphan.trashed, false);
-      orphan.getDateCreated = () => new Date(Date.now() - 86400001);
+      const expiredCreatedAt = new Date(Date.now() - 86400001);
+      orphan.getDateCreated = () => expiredCreatedAt;
       context.cleanupWorks_();
       assert.equal(orphan.trashed, true);
       assert.equal(fresh.trashed, false);
