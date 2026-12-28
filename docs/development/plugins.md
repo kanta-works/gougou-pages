@@ -10,7 +10,7 @@
 
 ## 專案設定
 
-本機 `.codex/config.toml` 記錄桌面版使用的外掛 ID，這個檔案不會公開。桌面版對應的 OpenAI 來源是 `openai-curated-remote`。既有終端機 CLI 可能列出 `openai-curated`。同名外掛應依實際使用的客戶端檢核，勿直接複製其他專案舊的 `@personal` 設定。專案設定並不代替安裝及連線授權。
+若本機具有 `.codex/config.toml`，其中可記錄客戶端使用的外掛 ID；這是未公開的個人設定，不保證每份工作副本都有。外掛來源、安裝及連線狀態應依目前客戶端核對，勿直接複製其他專案設定。缺少此檔不代表需要新增服務或重設正式環境。
 
 若在新對話開始規劃，直接以 gougou-pages 為工作目錄，先讀此專案說明。以本機檔案保存這個案子的作品及決策，避免混入其他作者的通用設計偏好。工具來源與使用方式可對照 [OpenAI 外掛目錄](https://github.com/openai/plugins)及[官方外掛文件](https://learn.chatgpt.com/docs/plugins)。
 

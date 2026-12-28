@@ -4,6 +4,8 @@
 
 勾勾的個人插畫作品集。以 Astro 7、TypeScript 和 Markdown 產生靜態網站，使用 npm 和 GitHub Pages 的建置流程。作品與作者介紹均為靜態內容。管理頁使用獨立的 Google Apps Script 驗證 Telegram 登入、發布作品和管理委託。訪客同意後，新委託可透過 Telegram 私訊指定管理員。設定方式見[啟用與維護](docs/operations.md)。
 
+維護時先看[服務現況](docs/status.md)：集中列出正式服務、收件狀態來源、正在審查的版本及回復方式。產品能力見[產品方向](PRODUCT.md)，有日期與範圍的檢查結果見[驗收紀錄](docs/verification.md)；歷史紀錄不代表目前部署。
+
 ## 本機開發
 
 使用 Node.js 22.23.4 以上，GitHub Actions 使用 Node.js 24。在專案根目錄執行以下指令。
@@ -37,7 +39,7 @@ npm run preview
 
 正式站在工作桌切換收件後會自動重新部署。一般推送和作品發布也會在建置時讀取最新開關。訪客看到的委託狀態已寫入靜態 HTML，只有送件時才連線至收件服務。部署進度和重試方式見[日常操作](docs/operations.md#日常操作)。
 
-本機預覽完整版可在設定 `PUBLIC_GAS_URL` 後匯出 `COMMISSION_OPEN=true` 和 `COMMISSION_REVISION=1`，再執行建置及網站檢查。省略這兩項時會使用下方 JSON 的預設開關，版本為 0。本機建置不查詢正式服務。
+本機預覽完整版可將 `PUBLIC_GAS_URL` 設為合成網址，並匯出 `COMMISSION_OPEN=true` 和 `COMMISSION_REVISION=1`，再執行建置及網站檢查。省略這兩項時會使用下方 JSON 的預設開關，版本為 0。本機建置不查詢正式服務；離線預覽不要帶入正式網址或私人設定，也不要操作登入或送件。
 
 `PUBLIC_GAS_URL` 和 `PUBLIC_LOGIN_GAS_URL` 只放同一個對外公開的 `/exec` 網址，依部署階段擇一使用。不要在 `PUBLIC_` 變數中填入密鑰。
 
