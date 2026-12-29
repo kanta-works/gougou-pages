@@ -39,7 +39,8 @@ const { open } = commission;
   }
   header {
     gap: clamp(14px, 2.2vw, 34px);
-    height: clamp(70px, 5.4vw, 88px);
+    min-height: clamp(70px, 5.4vw, 88px);
+    flex-wrap: wrap;
     font-family: var(--display);
     font-weight: 900;
   }
@@ -48,8 +49,10 @@ const { open } = commission;
     position: relative;
     z-index: 2;
     line-height: 1.2;
+    white-space: nowrap;
   }
   .brand {
+    flex-shrink: 0;
     margin-right: auto;
     gap: 0.19em;
     font-size: clamp(29px, 2.7vw, 44px);
@@ -92,7 +95,7 @@ const { open } = commission;
   }
   @media (max-width: 680px) {
     header {
-      height: 63px;
+      min-height: 63px;
       gap: clamp(9px, 3.5vw, 18px);
     }
     nav {

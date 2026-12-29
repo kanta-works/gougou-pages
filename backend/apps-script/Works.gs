@@ -31,6 +31,42 @@ function workFields_(value) {
 function activeJob_(job) {
   return job && ['queued', 'processing', 'saved'].includes(job.status) && job.until > Date.now();
 }
+
+// false 只由本服務在可信轉換時寫入；缺欄位的舊下架工作不能推定從未領取。
+// 狀態留在 Works 而非 job，存草稿或重試替換工作後仍須保留未確認的結果。
+function unpublishUncertain_(record) {
+  const job = record.job;
+  return (
+    record.unpublishUncertain === true ||
+    !!(
+      job?.operation === 'unpublish' &&
+      job.status !== 'deployed' &&
+      (job.savedSha ||
+        ['processing', 'saved'].includes(job.status) ||
+        record.unpublishUncertain !== false)
+    )
+  );
+}
+
+// 與 getPortfolio 和網站檢查一致：封面 wave、作者肖像 rest 不算作品格。
+// 未完成的下架可能已寫入版本庫，即使逾時也不能把舊 published 當成保底作品。
+function remainingPortfolioWork_(record, removingId) {
+  if (!record.published || [removingId, 'wave', 'rest'].includes(record.id)) return false;
+  return (
+    !unpublishUncertain_(record) &&
+    !(record.job?.operation === 'unpublish' && activeJob_(record.job))
+  );
+}
+
+function checkUnpublish_(record, rows, saved = false) {
+  requireValue_(record.published && record.id !== 'wave', '請保留封面，且只能下架公開作品。');
+  // 已保存工作只是重跑部署；runner 仍須核對既有提交與檔案，不能當成再次刪除。
+  if (saved) return;
+  requireValue_(
+    rows.some(({ data }) => remainingPortfolioWork_(data, record.id)),
+    '請至少保留一件公開作品集中的作品（不含封面與作者肖像）。若有未完成的下架，請先完成或確認其結果。',
+  );
+}
 function workInfo_(record) {
   const fields = (value) =>
     value && Object.assign(workFields_(value), { hasImage: !!value.fileId });
@@ -111,7 +147,7 @@ function prepareUnpublish_(payload, operation) {
   if (operation === 'publish') return;
   const record = checkWork_(payload);
   if (operation === 'retry' && record.job?.operation !== 'unpublish') return;
-  requireValue_(record.published && record.id !== 'wave', '請保留封面和至少一件公開作品。');
+  checkUnpublish_(record, sheetRows_('Works'), operation === 'retry' && !!record.job?.savedSha);
   const media = workMedia_(record.draft) || workMedia_(record.published);
   if (media) {
     readWorkImage_(media);
@@ -136,6 +172,7 @@ function saveDraft_(payload, actor) {
     const media = upload || workMedia_(record.draft);
     requireValue_(media || record.published, '請為作品選擇圖片。');
     record.draft = Object.assign(fields, media || {});
+    record.unpublishUncertain = unpublishUncertain_(record);
     delete record.job;
     record.revision++;
     record.updatedBy = actor.id;
@@ -174,12 +211,7 @@ function startRelease_(payload, actor, operation) {
       'BUSY',
     );
     if (operation === 'unpublish') {
-      requireValue_(
-        record.published &&
-          record.id !== 'wave' &&
-          rows.filter(({ data }) => data.published).length > 1,
-        '請保留封面和至少一件公開作品。',
-      );
+      checkUnpublish_(record, rows, retry && !!record.job?.savedSha);
       if (backup) Object.assign(record.published, backup);
       requireValue_(
         record.draft?.fileId || record.published.fileId,
@@ -191,6 +223,7 @@ function startRelease_(payload, actor, operation) {
         '找不到可發布的草稿。',
       );
     }
+    record.unpublishUncertain = unpublishUncertain_(record);
     record.job = {
       jobId,
       operation,
@@ -245,6 +278,9 @@ function claimRelease_(jobId) {
       '發布授權已失效。',
       'FORBIDDEN',
     );
+    // 排程到領取、建置到提交之間，其他工作或資料可能已改變；寫入處理狀態前重查。
+    if (job.operation === 'unpublish') checkUnpublish_(record, sheetRows_('Works'), !!job.savedSha);
+    if (job.operation === 'unpublish') record.unpublishUncertain = true;
     job.status = 'processing';
     job.updatedAt = new Date().toISOString();
     writeRow_('Works', record.id, record);
@@ -273,11 +309,14 @@ function finishRelease_(jobId, result) {
       (result.status === 'saved' && job.status === 'processing') ||
       (result.status === 'deployed' && job.status === 'saved' && job.savedSha === result.sha);
     requireValue_(activeJob_(job) && allowed, '發布工作已結束或尚未保存。', 'CONFLICT');
+    record.unpublishUncertain =
+      unpublishUncertain_(record) || (job.operation === 'unpublish' && !!result.sha);
     if (result.sha) job.savedSha = result.sha;
     job.status = result.status;
     job.updatedAt = new Date().toISOString();
     record.revision++;
     if (result.status === 'deployed') {
+      record.unpublishUncertain = false;
       // 純文字修改沿用原圖。兩個版本都有圖片時，以管理員最後保存的草稿為準。
       const media = workMedia_(record.draft) || workMedia_(record.published);
       if (job.operation === 'publish') {

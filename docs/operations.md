@@ -27,6 +27,8 @@
 
 ## 第一次啟用
 
+本節的本機檔案敘述保留初次設定紀錄，只適用當時的工作副本，不代表每台電腦的現況。
+
 ### 1. 更新勾勾的 Google Apps Script
 
 專案的 Google Drive 檔案集中放在「GouGou Pages」。上傳、下載時都以這個資料夾或其子資料夾為準。保留現有的獨立 `gougou-pages` Apps Script。讓 BotFather 持續使用原回呼網址時，請在「部署 → 管理部署作業」選擇原部署，點編輯並[建立新版本](https://developers.google.com/apps-script/concepts/deployments)。另開部署會得到另一個網址。

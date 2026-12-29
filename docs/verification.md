@@ -46,6 +46,8 @@ npm run build
 
 ## 2026-12-19 Apps Script 回呼與專案目錄
 
+歷史驗收。日期：2026-12-19，時區未記錄。受測提交：未記錄。環境：當時 Apps Script 部署與本機模擬測試，本機系統及工具版本未記錄。範圍：回呼、登入版權限與當時的建置結果。未驗項：真實帳號登入、私人資料初始化及完整投件。以下數字與操作只代表當時版本，不代表[目前服務](status.md)。
+
 - 在「GouGou Pages」建立私人獨立指令碼，確認只有擁有者有權編輯。專案設定已加入 `PROJECT_FOLDER_ID` 與 `WEB_APP_URL`。本機的 `.clasp.json` 與 `.local/deployment.json` 均由 Git 忽略。
 - 首版回呼已部署，匿名 HTTPS 請求回傳 HTTP 200，頁面顯示「勾勾的工作桌」與尚未開放登入的提示。登入版程式和資訊清單另已上傳，重新開啟編輯器比對一致。未設定 Telegram 憑證和管理員 ID，也沒有變更 LanLan Pages 或 BotFather。
 - 重新開啟「管理部署作業」確認登入版第 2 版已在原部署生效。部署 ID 和完整 `/exec` 網址均與本機紀錄相同，程式碼與 `build/telegram-login/Code.gs` 一致。Apps Script 總覽及 Google 帳號的「連結的應用程式」都只有「連線至外部服務」（`script.external_request`），沒有授予 Drive、Sheets 或觸發器權限。
@@ -55,12 +57,16 @@ npm run build
 
 ## 2026-12-18 與 LanLan Pages 共用 Telegram Bot
 
+歷史驗收。日期：2026-12-18，時區未記錄。受測提交：未記錄。環境：本機模擬服務，系統及工具版本未記錄。範圍：共用 Bot 的權限隔離與當時建置。未驗項：真人兩站登入、BotFather 設定及正式部署。
+
 - `npm test` 共 27 項通過。新增 3 項測試，以相同的模擬 OIDC 憑證、不同回呼網址、名單與獨立快取，驗證登入請求、nonce、票證及工作階段無法跨站使用。只撤銷一站的管理權不會使另一站登出。
 - 檢查 `checkTelegramLogin_` 只列出公開資訊，會攔下誤填的部署網址、Bot Token、無效名單和用 Client Secret 兼作工作階段密鑰的設定。
 - `npm run check` 沒有錯誤或警告，`npm run build` 和 `npm run test:site` 通過，共 14 頁與 9 件作品。
 - 此次只在本機執行，沒有讀取 LanLan 的私密憑證、修改 BotFather 或部署 Apps Script。仍需使用實際的 Bot 和帳號完成[兩站登入驗收](operations.md#3-與-lanlan-pages-共用-telegram-bot)。
 
 ## 2026-12-18 工作桌與收件版
+
+歷史驗收。日期：2026-12-18，時區未記錄。受測提交：未記錄。環境：乾淨本機副本、Chrome 與隔離替身，系統及工具版本未記錄。範圍：工作桌、投遞、作品發布與桌機／手機模擬。未驗項：真實帳號授權、Google 配額、正式 Pages 發布。
 
 - 在乾淨副本執行 npm ci、npm test、npm run test:prototype、npm run check、npm run build 和 npm run test:site。24 項正式功能測試和 6 項原型測試通過。根路徑靜態模式和設定服務的子路徑模式各有 14 頁及 9 件作品。管理頁禁止索引，未出現在 sitemap。
 - 驗證 Telegram OIDC 簽章、簽章遭修改、票證重放、過期、名單撤權、跨來源通訊、重複初始化與私人資料夾權限。執行自動化測試的金鑰是暫時產生的虛構測試資料。
@@ -70,7 +76,9 @@ npm run build
 
 ## 2026-12-18 委託與社群版歷史紀錄
 
-## 建置檢查
+歷史驗收。日期：2026-12-18，時區未記錄。受測提交：未記錄；文內另提及的先前封面版本，其日期與提交也未記錄。環境：本機 Chrome、Playwright、根路徑與合成子路徑，系統及工具版本未記錄。範圍：下列建置、靜態內容及瀏覽器矩陣。未驗項：實機 Safari、正式 Actions、網域與 HTTPS 發布。
+
+### 建置檢查
 
 在專案根目錄執行 `npm ci`、`npm run check`、`npm run build`、`npm run test:site`。本版通過型別檢查及靜態檢查，輸出首頁、關於、委託、九個作品頁與 404，共 13 頁。
 
@@ -78,7 +86,7 @@ npm run build
 
 在先前的封面版本中，曾用隔離副本建置九件作品，再同時將封面 `wave` 和肖像 `rest` 設為草稿。重建後只剩七件作品、共十頁，首頁、關於和輸出目錄均未留下這兩件作品的展示檔或縮圖。
 
-## 瀏覽器檢查
+### 瀏覽器檢查
 
 以 Playwright 操作本機 Chrome，根路徑檢查 320 × 640、390 × 844、768 × 1024、844 × 390、1440 × 900、1920 × 1080。另以 390 × 844、1440 × 900 驗證 `/gougou-pages/` 子路徑。
 
@@ -95,3 +103,26 @@ npm run build
 | 資源載入 | 受測畫面無橫向溢出、資源載入失敗、主控台錯誤或警告。 |
 
 手機測試採用瀏覽器模擬，尚未在實機 Safari 驗證。未對外執行 GitHub Actions、網域或 HTTPS 發布。
+
+## 2026-12-29 公開證據核對
+
+本節依已保存的公開 Actions 日誌、Git 來源與網站狀態檔核對，不重跑應用程式測試。日期以下均為台北時間。上方歷史內容保留自[主線原紀錄](https://github.com/kanta-works/gougou-pages/blob/8aa46b602888760ef2fbd54b5323bd8949e278e4/docs/verification.md)，沒有由文件提交日期反推受測提交。
+
+| 日期與證據 | 提交 | 環境 | 範圍與結果 | 未驗項 |
+| --- | --- | --- | --- | --- |
+| 2026-12-24 執行；2026-12-29 核對 [main Actions](https://github.com/kanta-works/gougou-pages/actions/runs/51590340251) | `8aa46b602888760ef2fbd54b5323bd8949e278e4` | GitHub Actions，Ubuntu 26.04.1、Node 24.24.0、npm 11.21.3 | 主測試 62/62、原型 6/6、型別檢查、建置與網站檢查通過；12 頁、7 件一般作品，部署成功。 | 正式帳號、私人儲存、真人登入、投件、通知與配額不由 CI 證明。 |
+| 2026-12-29 執行與核對 [PR #1 Actions](https://github.com/kanta-works/gougou-pages/actions/runs/52332679368) | PR 來源 `2cccf02b997b941fcd2b6615ae029a1075b3abba` | GitHub Actions，Ubuntu 26.04.1、Node 24.24.0、npm 11.21.3 | 主測試 73/73、原型 6/6、型別檢查、建置與網站檢查通過；發布相關工作跳過。PR 尚未合併，結果僅適用提案。 | 未部署，也未驗證真人登入、正式投件與私人環境；不能替代 main 的結果。 |
+| 2026-12-29 00:29 公開查驗；00:31 唯讀複查[狀態檔](https://gougou.kanta.works/commission-state.json) | 狀態檔不含 Git 提交；主線版本另由上列部署紀錄核對 | 正式站公開靜態 JSON，00:31 回應 HTTP 200 | 兩次皆為 `open=true`、`revision=5`，只代表查驗時間點的網站快照。 | 未呼叫正式後端、登入、送件或通知，未驗證網站與後端即時同步。 |
+| 2026-12-29 文件與來源核對 | main `8aa46b6` 及 PR `2cccf02`；本節隨文件修訂提交保存 | Windows，Git 唯讀比對與離線文件檢查 | 核對兩版相同文件、相對連結與歷史標註；完整來源含 9 筆作品及展示圖。 | 未安裝依賴、重跑建置、重跑主測試或修改開關；合成環境功能結果沿用上列 CI。 |
+
+12 頁包含 7 個一般作品頁，以及首頁、關於、委託、工作桌和 404。9 筆來源包含封面 `wave` 與肖像 `rest`；兩者保留各自版位，並非另外兩件一般作品。分類依 [getPortfolio](../src/data/works.ts) 及[作品頁產生方式](../src/pages/works/[id].astro)。舊紀錄中的 14 頁與 9 件作品保留其歷史意義，不應拿來比對目前輸出。
+
+目前服務、正在審查的變更及後續舊入口處理見[服務現況](status.md)。之後補驗時，另增日期、受測提交、環境、範圍、結果及未驗項；沒有證據的欄位填「未記錄」，不覆寫舊結果。
+
+## 2026-12-29 P2 整合驗收方式
+
+P2 從 main `8aa46b6` 獨立整合；P1 的保存告知與隔離驗收是另一份提案。合併相容性須以雙向 `git merge-tree` 無衝突且結果樹相同核對，再對 P2-only 與本機 P1+P2 合併副本分別執行 `npm test`、`npm run test:prototype`、`npm run check`、`npm run build`、`npm run test:site`。實際數量、head 與 CI 結果記在對應 PR 說明，避免把本次測試總數寫成永久規格。
+
+完整來源目前應產生 12 頁、7 件一般作品；另外測一件可用與零件拒絕、漏頁訊息、連結與圖片防護。[退役網址](retired-work-urls.md)已接入網站檢查，不固定一般作品數。[發布演練](release-drill.md)以 `RELEASE_DRILL_BUILD=1` 重跑新增、下架及再上架的實際建置；[瀏覽器矩陣](gallery-browser-qa.md)使用完整來源和合成開單／關單產物，僅供回歸，不作為每次發行的固定作品名單限制。
+
+Windows 一般權限無法建立原生檔案 symlink 時，該反例明確標記 EPERM 跳過；junction、硬連結與其他圖片保護仍須實跑，原生 symlink 必須在 Ubuntu PR CI 通過。合成後端、臨時 Git、loopback 網站及瀏覽器攔截不代表正式帳號、Apps Script、私人儲存、通知或配額已驗；WebKit 亦非 Safari 真機。[下架守門](development/last-work-guard.md)須另行更新原 GAS 部署，不能把 PR 合併視為後端上線。

@@ -14,11 +14,16 @@ const neighbour = (step: number) =>
 ---
 
 <div class="lightbox">
-  <a class="close" href={current ? home + '#work-' + current.id : home} aria-label="關閉作品">
+  <a
+    class="close"
+    href={current ? home + '#work-' + current.id : home}
+    aria-label="關閉作品"
+    tabindex="0"
+  >
     <Icon name="close" />
   </a>
   {total > 1 && (
-    <a class="back" data-step="-1" href={neighbour(-1)} aria-label="上一張">
+    <a class="back" data-step="-1" href={neighbour(-1)} aria-label="上一張" tabindex="0">
       <Icon name="arrow" />
     </a>
   )}
@@ -30,7 +35,7 @@ const neighbour = (step: number) =>
     alt={current?.data.imageAlt ?? ''}
   />
   {total > 1 && (
-    <a data-step="1" href={neighbour(1)} aria-label="下一張">
+    <a data-step="1" href={neighbour(1)} aria-label="下一張" tabindex="0">
       <Icon name="arrow" />
     </a>
   )}
