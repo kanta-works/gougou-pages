@@ -47,16 +47,27 @@ import { social } from '../data/site';
     <div class="privacy">
       <p id="purpose">
         勾勾會將你的暱稱、聯絡方式、委託需求和參考圖存放在私人 Google
-        試算表和雲端硬碟。收件後，Telegram
-        機器人會將這些資料私訊給本站指定的管理員，僅供評估委託及聯繫你。請勿附上敏感資料。如需刪除，請附上收件編號
+        試算表和雲端硬碟，僅供評估、聯繫及處理委託與相關爭議。經你同意後，收件時會透過 Telegram
+        機器人將這些資料私訊給本站指定的管理員。請勿附上敏感資料。
+      </p>
+      <p id="retention">
+        資料不訂固定保存天數。未接案或委託結束後，管理員會在用途結束時清理資料。若仍有爭議，只保留處理爭議所需的部分，待爭議處理完畢後清理。
+      </p>
+      <p id="deletion">
+        如需申請刪除，請附上收件編號
         <a href={social.x} target="_blank" rel="noopener noreferrer">
           私訊勾勾的 X
         </a>
-        。
+        ，勾勾會透過原留的聯絡方式核實。刪除委託不會自動撤回已送出的 Telegram 訊息與附件。
       </p>
       <label>
-        <input id="consent" type="checkbox" required aria-describedby="purpose" />
-        我同意上述資料用途及 Telegram 傳送方式
+        <input
+          id="consent"
+          type="checkbox"
+          required
+          aria-describedby="purpose retention deletion"
+        />
+        我同意上述資料用途、保存條件及 Telegram 傳送方式
       </label>
     </div>
   </fieldset>
@@ -121,7 +132,11 @@ import { social } from '../data/site';
     text-decoration: underline;
     text-underline-offset: 3px;
   }
+  .privacy p + p {
+    margin-top: 12px;
+  }
   .privacy label {
+    margin-top: 8px;
     color: var(--ink);
     display: flex;
     gap: 10px;

@@ -1,5 +1,49 @@
 # gougou-pages 驗收記錄
 
+## 2026-12-28 至 29 日 P1 隔離收件驗收
+
+基線為 `8aa46b6`，加上本次 P1 變更。使用完整來源副本，保留 9 件作品。舊紀錄停留在 12 月 19 日，不能代替本版驗收。本次僅驗證合成環境，不查核正式部署狀態。
+
+環境為 Windows、Node 24.11.0、npm 11.6.2。依鎖檔使用既有依賴。副本不含正式變數、憑證或私人資料。Apps Script 使用專案打包產物。Google、OIDC 和 Telegram 使用記憶體替身，GitHub 派送由本機替身攔截。
+
+[新增整合測試](../tests/commission-integration.test.mjs)共 8 項。沿用既有測試的 Google 服務替身方式，執行正式登入、權限、資料表、附件及通知程式。兩個虛構身分各自取得工作階段並更新案件。第三個身分被拒絕，無法讀取私人內容。通知只指定其中一人，管理權不代表訂閱通知。
+
+| 案例 | 隔離結果 |
+| --- | --- |
+| 無圖與有圖 | 畫面顯示回執。每件只有一列與一次通知。有圖時核對私人目錄、收件歸屬及完整位元組。 |
+| 剛好 5 MiB | 有效 PNG 經解碼驗證。畫面送件成功，儲存與通知附件保留原始內容。 |
+| 超過 1 byte | 前端阻止送出。直接呼叫正式收件入口亦回覆 `VALIDATION`，不建列、不建檔、不通知。 |
+| 未同意 | 瀏覽器必填驗證阻止送出。服務端也拒收，不留下委託或附件。 |
+| 回應遺失後重送 | 第一次已保存，畫面提示重試。相同請求再次取得原回執，不重建資料或重發通知。 |
+| 填寫途中關單 | 回覆 `CLOSED`。畫面保留原內容並提示尚未送出，不建立附件或資料列。 |
+| 上傳途中關單 | 回覆 `CLOSED`。暫存附件移到垃圾桶，不建立收件列，不影響其他案件。 |
+| 通知失敗 | 畫面仍顯示成功回執。原件與圖片保留，通知狀態為 `failed`，重試不再通知。 |
+| 安全清理 | 分享狀態異常時拒絕刪除。正常清理只刪目標資料列並將其附件移到垃圾桶。其他案件可讀，原請求不能復活。 |
+
+使用 Orca 內建瀏覽器操作實際建置 HTML 與正式表單、工作桌腳本。桌機為 1280 × 900，手機模擬為 390 × 844。瀏覽器到 Apps Script 的 iframe 與彈出視窗傳輸由本機 HTTP 替身代替。登入仍經正式 OIDC 驗證、票證交換及權限判斷。正式跨來源傳輸另由既有 `auth.test.mjs` 驗證，未宣稱已完成真實 Telegram 登入或 Google 授權。
+
+驗收矩陣、畫面截圖與機器可讀摘要保留於獨立暫存目錄，不加入公開 Git。未使用原型測試作為正式整合證據。Google 配額、真實瀏覽器跨來源部署及 Telegram 副本撤回不在本次範圍。垃圾桶與備份的後續清理仍依[保存與清理規則](commission-retention.md)核實。
+
+精準測試共 65 項通過，包含既有登入、收件與儲存 54 項，P1 告知 3 項，以及新增整合 8 項。瀏覽器矩陣有 14 個通過的檢查點。逐案沒有應用程式主控台錯誤。`npm run check` 檢查 64 個檔案，沒有錯誤或警告。建置成功，產生 12 頁。
+
+整合時另外核對開單與關單產物。開單 HTML 的三段告知完整，同意欄必填且未預勾。關單 HTML 沒有表單。測試工具沒有進入網站產物。本機伺服器的 12 項存取檢查通過，拒絕跨來源、錯誤 Host、未列入清單的模組與目錄外檔案，錯誤回應不透露本機路徑。
+
+### 重跑方式
+
+先建立完整來源隔離副本，排除 `.local`、`.env`、`.clasp.json` 與既有建置產物。只將 `PUBLIC_GAS_URL` 設為合成網址 `https://script.google.com/macros/s/isolated/exec`，開關使用 `COMMISSION_OPEN=true` 和 `COMMISSION_REVISION=1`。不要複製正式環境變數。依序執行以下指令。
+
+```sh
+npm run build:backend
+node --test --test-concurrency=1 tests/commission-integration.test.mjs
+node --test --test-concurrency=1 tests/auth.test.mjs tests/requests.test.mjs tests/service.test.mjs tests/commission-retention.test.mjs
+npm run check
+npm run build
+```
+
+啟動本機替身時執行 `node tests/helpers/commission-browser-server.mjs`。它只監聽 loopback，瀏覽器頁面限制為同來源資源。在 Orca 建立專用分頁後，執行 `node tests/helpers/commission-browser-check.mjs PAGE_ID EVIDENCE_DIRECTORY`。證據目錄必須位於公開倉庫之外。腳本操作實際表單及管理對話框，逐案斷言畫面、資料列、附件與通知結果。完成後停止測試伺服器。
+
+完整 `npm test` 共 73 項，71 項通過。其餘兩項為既知 Windows `EBUSY` 檔案鎖與 `EPERM` symlink 差異。`npm run test:site` 仍在既有路徑分隔檢查失敗。本次保留這些限制，未修改 P2 程式或略過失敗案例。
+
 ## 2026-12-19 Apps Script 回呼與專案目錄
 
 - 在「GouGou Pages」建立私人獨立指令碼，確認只有擁有者有權編輯。專案設定已加入 `PROJECT_FOLDER_ID` 與 `WEB_APP_URL`。本機的 `.clasp.json` 與 `.local/deployment.json` 均由 Git 忽略。
